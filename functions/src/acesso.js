@@ -21,6 +21,12 @@ async function administrador(request) {
   if (!(await ref('admins', uid).get()).exists) falhar('permission-denied', 'Acesso exclusivo do balcão.');
   return uid;
 }
+async function clienteOuAdmin(request) {
+  // Busca e leitura de link servem ao cliente (perfil completo) e ao balcão (ADM).
+  const uid = login(request);
+  if ((await ref('admins', uid).get()).exists) return uid;
+  return cliente(request);
+}
 function texto(valor, nome, min = 1, max = 200) {
   if (typeof valor !== 'string' || valor.trim().length < min || valor.trim().length > max) falhar('invalid-argument', `${nome}: informe entre ${min} e ${max} caracteres.`);
   return valor.trim();
@@ -35,4 +41,4 @@ function inteiro(valor, nome, min, max) {
   return valor;
 }
 async function lerConfig() { return configurar((await ref('config', 'geral').get()).data()); }
-module.exports = { login, cliente, administrador, validarUsuario, texto, documento, inteiro, lerConfig };
+module.exports = { login, cliente, clienteOuAdmin, administrador, validarUsuario, texto, documento, inteiro, lerConfig };

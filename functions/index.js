@@ -6,7 +6,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { logger } = require('firebase-functions');
 const { YOUTUBE_API_KEY, MP_ACCESS_TOKEN } = require('./src/firebase');
 const { RegraErro } = require('./src/regras');
-const { login, cliente, administrador } = require('./src/acesso');
+const { login, cliente, clienteOuAdmin, administrador } = require('./src/acesso');
 const clientes = require('./src/clientes');
 const adm = require('./src/admin');
 const pix = require('./src/pix');
@@ -27,8 +27,8 @@ function callable(handler, acesso, secrets = []) {
   });
 }
 exports.completarPerfil = callable(clientes.completarPerfil, login);
-exports.buscar = callable(clientes.buscar, cliente, [YOUTUBE_API_KEY]);
-exports.lerLink = callable(clientes.lerLink, cliente, [YOUTUBE_API_KEY]);
+exports.buscar = callable(clientes.buscar, clienteOuAdmin, [YOUTUBE_API_KEY]);
+exports.lerLink = callable(clientes.lerLink, clienteOuAdmin, [YOUTUBE_API_KEY]);
 exports.pedir = callable(clientes.pedir, cliente, [YOUTUBE_API_KEY]);
 exports.tirarMinha = callable(clientes.tirarMinha, cliente);
 exports.criarRecarga = callable(pix.criarRecarga, cliente, [MP_ACCESS_TOKEN]);
