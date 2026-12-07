@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121110">
+  <title>EsquentaRadio · ADM Balcão</title>
+  <link rel="icon" href="/assets/icone-amarelo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/marca.css">
+  <link rel="stylesheet" href="/css/adm.css">
+  <script type="module" src="/js/adm.js"></script>
+</head>
+<body>
+  <section id="login" class="login-wrap">
+    <form id="login-form" class="cartao login-card">
+      <div class="brand"><img src="/assets/icone-amarelo.svg" alt=""><span>Esquenta<span>Radio</span></span></div>
+      <p class="eyebrow">ADM · BALCÃO</p>
+      <h1 class="titulo">O som da casa<br><span class="amarelo">começa aqui.</span></h1>
+      <p class="mudo">Entre com a conta da equipe para abrir o painel.</p>
+      <label>E-mail<input class="campo" id="email" type="email" autocomplete="username" required></label>
+      <label>Senha<input class="campo" id="senha" type="password" autocomplete="current-password" required></label>
+      <p id="login-erro" class="erro" role="alert"></p>
+      <button class="btn btn-primario" id="entrar" type="submit">Entrar no balcão</button>
+      <button class="btn btn-fantasma" id="esqueci" type="button">Esqueci minha senha</button>
+    </form>
+  </section>
+
+  <div id="app" class="app oculto">
+    <header class="top">
+      <div class="brand"><img src="/assets/icone-amarelo.svg" alt=""><span>Esquenta<span>Radio</span></span></div>
+      <span class="tag-adm">ADM · Balcão</span>
+      <div class="stat" id="player-status">◌ Aguardando som</div>
+      <div class="stat" id="internet-status">Internet ok</div>
+      <span id="demo-tag" class="demo-tag oculto">DEMO · dados fictícios</span>
+      <div class="spacer"></div>
+      <div id="clock" class="clock tnum"></div>
+      <div class="op"><div class="avatar" id="operador-iniciais">ADM</div><div><b id="operador">Operador</b><small>Equipe do balcão</small></div></div>
+      <button id="abrir-som" class="btn btn-primario">◖)) Abrir o som</button>
+    </header>
+    <nav class="side" aria-label="Seções do painel">
+      <button class="nav on" data-tab="fila" aria-current="page"><span aria-hidden="true">≋</span>Fila</button>
+      <button class="nav" data-tab="usuarios"><span aria-hidden="true">♙</span>Usuários</button>
+      <button class="nav" data-tab="pagamentos"><span aria-hidden="true">◇</span>Pagamentos<i id="pix-badge" class="bdg oculto"></i></button>
+      <button class="nav" data-tab="playlists"><span aria-hidden="true">♫</span>Playlists</button>
+      <button class="nav" data-tab="equipe"><span aria-hidden="true">♧</span>Equipe</button>
+      <button class="nav" data-tab="config"><span aria-hidden="true">☷</span>Configurações</button>
+      <button class="nav" data-tab="estatisticas"><span aria-hidden="true">▥</span>Estatísticas</button>
+      <div class="spacer"></div>
+      <button class="nav" id="sair"><span aria-hidden="true">⇥</span>Sair</button>
+    </nav>
+    <main>
+      <div id="dados-erro" class="aviso oculto" role="alert"></div>
+      <section id="tab-fila" class="tab fila-layout" aria-label="Fila e player">
+        <div class="cartao playcol">
+          <div class="player">
+            <div id="youtube-player"></div>
+            <div id="demo-player" class="demo-player oculto"><div class="player-label">▶ Player YouTube embutido</div><div class="live">▥ Tocando</div><div class="demo-center"><span class="microfone">♩</span><strong id="demo-title">Evidências</strong><span id="demo-canal">Chitãozinho &amp; Xororó · karaokê</span></div><div class="ytbar"><i></i></div></div>
+            <div id="som-overlay" class="som-overlay"><span id="som-mensagem">O balcão está pronto.</span><button id="som-overlay-btn" class="btn btn-primario">◖)) Abrir o som</button><small>Um clique para liberar o áudio neste computador</small></div>
+          </div>
+          <div class="np-top"><div class="np-info"><h1 id="tocando-titulo">Nenhuma música tocando</h1><p id="tocando-sub" class="mudo">Abra o som para começar.</p></div><div class="np-right"><span id="tocando-selo"></span><small id="protecao" class="mudo"></small></div></div>
+          <div class="prog tnum"><span id="tempo">0:00</span><div class="progress" role="progressbar" aria-label="Progresso da música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progresso"></i></div><span id="duracao">0:00</span></div>
+          <div class="controls"><button id="reiniciar" class="cbtn">↤ Reiniciar</button><button id="pausar" class="cbtn play" aria-label="Tocar ou pausar" title="Tocar ou pausar (Espaço)">Ⅱ</button><button id="pular" class="cbtn skip">Pular ▷| <small>ADM</small></button></div>
+          <div class="vol"><label for="volume" aria-label="Volume">◖))</label><input id="volume" type="range" min="0" max="100" value="62" aria-label="Volume"><output id="volume-valor" for="volume" class="tnum">62%</output><button id="silencio" class="cbtn" aria-pressed="false">Silêncio</button></div>
+          <div class="hint"><span id="volume-limite">Teto de volume: 100%</span><span><kbd>Espaço</kbd> pausa · <kbd>↑</kbd> <kbd>↓</kbd> volume</span></div>
+        </div>
+        <div class="cartao queue">
+          <div class="q-head"><h2>Fila</h2><span id="fila-count" class="count tnum">0/30</span><span id="fila-total" class="mudo"></span><button id="inserir" class="btn btn-primario">＋ Inserir música</button></div>
+          <p class="order">Ordem automática: <b>Derrubar ⚔️</b> › <b>Tocar agora 🛡️</b> › <b>Topo</b> › <b>Grátis</b> · dentro de cada tipo, quem pagou primeiro</p>
+          <div class="queue-scroll"><table class="queue-table"><colgroup><col style="width:24px"><col style="width:44px"><col><col style="width:79px"><col style="width:38px"><col style="width:47px"><col style="width:84px"><col style="width:75px"></colgroup><thead><tr><th>#</th><th colspan="2">Música · quem pediu</th><th>Tipo</th><th>Dur.</th><th>Toca em</th><th>Mover</th><th>Ação</th></tr></thead><tbody id="fila-body"></tbody></table></div>
+          <p class="q-foot">ⓘ Use as setas para reordenar. Vetar um pedido pago devolve os créditos na hora.</p>
+        </div>
+        <div class="strip"><div class="cartao fallback"><label for="playlist-ativa"><b>⇄ Quando a fila acabar</b><span>tocar a playlist da casa:</span></label><select id="playlist-ativa" class="campo" aria-label="Playlist ativa"></select></div><div class="cartao kpi"><span>Créditos vendidos hoje</span><strong id="kpi-vendas">—</strong><small id="kpi-vendas-sub">Recargas pagas hoje</small></div><div class="cartao kpi"><span>Pedidos hoje</span><strong id="kpi-pedidos">—</strong><small id="kpi-pedidos-sub">Pedidos de clientes e balcão</small></div><div class="cartao kpi"><span>Clientes ativos</span><strong id="kpi-clientes">—</strong><small>nos últimos 15 min</small></div><div class="cartao kpi warn"><span>Pix pendentes</span><strong id="kpi-pix">—</strong><small id="kpi-pix-sub">Aguardando pagamento</small></div></div>
+      </section>
+      <section id="tab-usuarios" class="tab section oculto"><div class="section-head"><div><p class="eyebrow">QUEM PEDE O SOM</p><h2>Usuários</h2></div><input id="usuario-busca" class="campo busca" type="search" placeholder="Apelido, nome, e-mail ou WhatsApp" aria-label="Buscar usuário"></div><p class="mudo">Até 200 usuários, por acesso mais recente.</p><div class="split"><div id="usuarios-lista" class="cartao list"></div><div id="usuario-detalhe" class="cartao detail"><p class="mudo">Selecione um usuário para ver saldo e histórico.</p></div></div></section>
+      <section id="tab-pagamentos" class="tab section oculto"><p class="eyebrow">RECARGAS POR PIX</p><h2>Pagamentos</h2><p class="mudo">Últimos 50 pagamentos. Os créditos são confirmados pelo servidor.</p><div class="cartao table-wrap"><table><thead><tr><th>Quando</th><th>Cliente</th><th>Valor</th><th>Créditos</th><th>Status</th></tr></thead><tbody id="pagamentos-body"></tbody></table></div></section>
+      <section id="tab-playlists" class="tab section oculto"><div class="section-head"><div><p class="eyebrow">O SOM NÃO PARA</p><h2>Playlists da casa</h2></div><div class="actions"><button id="recalcular" class="btn">Recalcular automáticas</button><button id="nova-playlist" class="btn btn-primario">＋ Nova playlist</button></div></div><div id="playlists-lista" class="playlist-grid"></div></section>
+      <section id="tab-equipe" class="tab section oculto"><p class="eyebrow">ACESSO AO BALCÃO</p><h2>Equipe</h2><div class="split"><div id="equipe-lista" class="cartao list"></div><form id="equipe-form" class="cartao detail"><h3>Adicionar à equipe</h3><label>Nome<input name="nome" class="campo" required maxlength="100" autocomplete="name"></label><label>E-mail<input name="email" type="email" class="campo" required autocomplete="email"></label><p class="mudo">A pessoa recebe um e-mail para criar a senha.</p><button class="btn btn-primario">Adicionar e enviar e-mail</button></form></div></section>
+      <section id="tab-config" class="tab section oculto"><p class="eyebrow">DO JEITO DA CASA</p><h2>Configurações</h2><form id="config-form" class="cartao config-grid"></form></section>
+      <section id="tab-estatisticas" class="tab section oculto"><p class="eyebrow">O MOVIMENTO DO ESQUENTA</p><h2>Estatísticas</h2><div class="stats-grid"><div class="cartao detail"><h3>Top 10 da semana</h3><ol id="top-semana" class="top-list"></ol></div><div class="cartao detail"><h3>Pedidos por tipo hoje</h3><div id="pedidos-tipos"></div><h3>Créditos gastos hoje</h3><strong id="creditos-gastos" class="stat-big">—</strong><p class="mudo">Débitos de Topo, Tocar agora e Derrubar.</p></div></div></section>
+    </main>
+  </div>
+  <dialog id="modal"><div class="modal-head"><h2 id="modal-titulo"></h2><button id="modal-fechar" class="cbtn" aria-label="Fechar janela">✕</button></div><div id="modal-conteudo"></div></dialog>
+  <div id="avisos" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <noscript>Ative o JavaScript para usar o painel do balcão.</noscript>
+</body>
+</html>
