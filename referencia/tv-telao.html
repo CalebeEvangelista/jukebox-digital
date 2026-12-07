@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>EsquentaRadio · Telão</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #121110; --surface: #1B1714; --surface-2: #231C17;
+    --line: #3A2E25; --text: #FFFFFF; --muted: #B8AFA6;
+    --yellow: #FFC400; --amber: #F2A900; --barrel: #2B1A10;
+    --display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { width: 1920px; height: 1080px; background: var(--bg); }
+  body {
+    width: 1920px; height: 1080px; margin: 0; overflow: hidden;
+    background: var(--bg); color: var(--text); font-family: "Barlow", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 900; text-transform: uppercase; }
+  svg { display: block; flex-shrink: 0; }
+  .icon { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .screen { height: 810px; padding: 28px; display: grid; grid-template-columns: 1124px 716px; gap: 24px; }
+
+  /* Oferta desenhada em CSS, com cores sólidas da marca. */
+  .advert { height: 754px; position: relative; overflow: hidden; border-radius: 20px; background: var(--yellow); color: var(--bg); }
+  .advert::before { content: ""; position: absolute; width: 620px; height: 620px; right: -220px; top: -290px; border: 2px solid #12111026; border-radius: 50%; }
+  .ad-head { position: absolute; left: 40px; right: 40px; top: 24px; display: flex; justify-content: space-between; align-items: center; }
+  .ad-label, .mute { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 600; }
+  .ad-label { padding: 5px 17px; border: 1px solid #12111080; border-radius: 10px; }
+  .offer { position: absolute; top: 104px; left: 40px; z-index: 2; }
+  .eyebrow { font-family: var(--display); font-size: 32px; font-weight: 800; letter-spacing: 3px; }
+  .offer h1 { margin-top: 12px; font-size: 100px; line-height: .98; letter-spacing: -1px; }
+  .offer h1 span { display: block; }
+  .offer .contents { margin-top: 12px; font-size: 42px; line-height: 1.15; font-weight: 600; }
+  .price { display: flex; align-items: baseline; gap: 12px; margin-top: 2px; line-height: 1.12; font-family: var(--display); font-weight: 900; }
+  .currency { font-size: 52px; }
+  .amount { font-size: 150px; letter-spacing: -3px; }
+  .price .cents { font-size: 98px; letter-spacing: -2px; }
+  .ad-cta { margin-top: 6px; font-family: var(--display); font-size: 38px; line-height: 46px; font-weight: 900; }
+  .product-scene { position: absolute; right: 25px; top: 146px; width: 465px; height: 500px; }
+  .halo { position: absolute; width: 398px; height: 398px; border-radius: 50%; border: 2px solid var(--bg); top: 37px; right: 3px; }
+  .product-shadow { position: absolute; bottom: 33px; left: 23px; width: 430px; height: 28px; border-radius: 50%; background: #12111026; transform: rotate(-7deg); }
+  .can { position: absolute; width: 161px; height: 348px; border-radius: 26px 26px 34px 34px; border: 3px solid var(--bg); background: var(--yellow); box-shadow: inset -15px 0 0 var(--amber); }
+  .can.one { left: 54px; top: 89px; transform: rotate(-15deg); z-index: 2; }
+  .can.two { left: 243px; top: 21px; transform: rotate(13deg); background: var(--amber); }
+  .can::before { content: ""; position: absolute; top: -5px; left: 6px; right: 6px; height: 23px; border-radius: 50%; background: var(--text); border: 3px solid var(--bg); }
+  .can::after { content: ""; position: absolute; width: 37px; height: 12px; left: 59px; top: -1px; border: 3px solid var(--bg); border-radius: 50%; }
+  .can-label { position: absolute; top: 66px; width: 100%; height: 207px; background: var(--bg); color: var(--yellow); text-align: center; border-top: 3px solid var(--text); border-bottom: 3px solid var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .can-label svg { height: 59px; width: 48px; margin-bottom: 12px; }
+  .can-label strong { font-family: var(--display); font-size: 34px; font-weight: 900; }
+  .can-label span { margin-top: 6px; font-size: 26px; color: var(--text); font-weight: 700; }
+  .drop { position: absolute; width: 8px; height: 12px; border: 1px solid var(--text); border-radius: 50%; top: 42px; left: 26px; }
+  .drop.d2 { top: 293px; left: 103px; width: 11px; height: 15px; }
+  .drop.d3 { top: 304px; left: 40px; width: 6px; height: 9px; }
+  .ice { position: absolute; z-index: 3; width: 93px; height: 81px; background: #FFFFFFCC; border: 3px solid var(--text); border-radius: 17px; }
+  .ice::after { content: ""; position: absolute; inset: 13px; border: 2px solid #12111040; border-radius: 10px; }
+  .ice.a { bottom: 11px; left: 105px; transform: rotate(19deg); }
+  .ice.b { bottom: 4px; left: 229px; transform: rotate(-12deg); }
+  .ice.c { bottom: 29px; left: 319px; transform: rotate(24deg); width: 74px; height: 73px; }
+  .cold-stamp { position: absolute; right: 42px; top: 103px; color: var(--yellow); background: var(--bg); font-family: var(--display); font-size: 29px; font-weight: 900; letter-spacing: 1px; transform: rotate(-4deg); padding: 5px 14px; }
+  .ad-legal { position: absolute; left: 40px; right: 40px; bottom: 76px; font-size: 26px; line-height: 32px; font-weight: 600; }
+  .ad-foot { position: absolute; left: 40px; right: 40px; bottom: 26px; display: flex; align-items: center; justify-content: space-between; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #12111066; }
+  .dot.active { width: 36px; border-radius: 8px; background: var(--bg); }
+  .ad-count { font-family: var(--display); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ad-timer { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: #12111040; }
+  .ad-timer::after { content: ""; display: block; width: 63%; height: 100%; background: var(--bg); }
+
+  .music-panel { height: 754px; }
+  .now { height: 274px; padding: 18px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+  .now-head { display: flex; height: 38px; align-items: center; justify-content: space-between; }
+  .now-head h2 { font-size: 36px; color: var(--yellow); }
+  .equalizer { display: flex; align-items: center; gap: 5px; height: 30px; }
+  .equalizer i { width: 5px; border-radius: 3px; background: var(--yellow); height: 16px; }
+  .equalizer i:nth-child(2) { height: 29px; } .equalizer i:nth-child(3) { height: 22px; } .equalizer i:nth-child(4) { height: 11px; }
+  .song { display: grid; grid-template-columns: 128px 1fr; gap: 22px; margin-top: 10px; height: 128px; }
+  .cover { overflow: hidden; position: relative; display: grid; place-items: center; border-radius: 14px; background: var(--barrel); border: 1px solid var(--amber); }
+  .cover::before, .cover::after { content: ""; position: absolute; width: 140px; height: 140px; border: 1px solid #FFC40066; border-radius: 50%; left: 32px; top: 28px; }
+  .cover::after { left: -36px; top: -50px; }
+  .cover span { font-family: var(--display); font-size: 52px; font-weight: 900; color: var(--yellow); transform: rotate(-8deg); }
+  .song-info { align-self: center; }
+  .song-info h3 { font-size: 49px; line-height: 1.1; }
+  .artist { margin-top: 6px; font-size: 28px; line-height: 1.2; }
+  .requested { margin-top: 6px; color: var(--muted); font-size: 28px; line-height: 1.2; }
+  .requested strong { color: var(--text); font-weight: 600; }
+  .now-bottom { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 22px; margin-top: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 26px; line-height: 32px; padding: 3px 11px; border: 1px solid; border-radius: 8px; font-weight: 600; }
+  .badge.agora { color: var(--bg); border-color: var(--amber); background: var(--amber); }
+  .badge.topo { color: var(--yellow); border-color: var(--yellow); background: var(--barrel); }
+  .badge.gratis { color: var(--text); border-color: #FFFFFF66; }
+  .badge.derrubar { color: var(--bg); border-color: var(--yellow); background: var(--yellow); font-weight: 700; }
+  .progress { min-width: 0; }
+  .times { display: flex; justify-content: space-between; font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 30px; font-variant-numeric: tabular-nums; }
+  .times span:last-child { color: var(--muted); }
+  .track { height: 6px; border-radius: 6px; background: var(--line); margin-top: 5px; overflow: hidden; }
+  .track span { display: block; width: 48.2014%; height: 100%; border-radius: inherit; background: var(--yellow); }
+  .queue-head { margin-top: 14px; height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .queue-head h2 { font-size: 36px; color: var(--yellow); }
+  .queue-head span { font-size: 26px; color: var(--muted); }
+  .queue { list-style: none; margin: 6px 0 0; padding: 0; }
+  .queue li { height: 84px; display: grid; grid-template-columns: 40px 1fr 107px; column-gap: 14px; align-items: center; border-bottom: 1px solid var(--line); padding: 5px 4px; }
+  .queue li:last-child { border-bottom: 0; }
+  .position { font-family: var(--display); font-weight: 800; font-size: 32px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .queue-title { font-size: 34px; line-height: 38px; white-space: nowrap; }
+  .queue-meta { display: flex; align-items: center; gap: 14px; font-size: 26px; line-height: 34px; color: var(--muted); }
+  .queue-meta .badge { padding: 0 9px; line-height: 32px; }
+  .wait { font-size: 28px; line-height: 34px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .join { height: 270px; border-top: 3px solid var(--yellow); background: var(--surface); padding: 13px 32px 15px; display: grid; grid-template-columns: 196px 1fr; column-gap: 24px; align-items: center; }
+  .qr-block h2 { font-size: 32px; line-height: 34px; text-align: center; color: var(--yellow); margin-bottom: 6px; white-space: nowrap; }
+  .qr { width: 196px; height: 196px; border-radius: 12px; background: var(--text); color: var(--bg); }
+  .join-copy { min-width: 0; }
+  .join-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .join-copy h2 { font-size: 38px; line-height: 44px; }
+  .prices { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .92fr) minmax(0, 1.14fr) minmax(0, .88fr); gap: 12px; margin-top: 10px; }
+  .request-card { min-width: 0; height: 136px; padding: 10px 12px; border: 1px solid; border-radius: 10px; }
+  .request-price { font-family: var(--display); font-size: 44px; line-height: 48px; font-weight: 900; text-transform: uppercase; }
+  .request-action { font-size: 28px; line-height: 32px; font-weight: 700; }
+  .request-effect { font-size: 26px; line-height: 32px; white-space: nowrap; margin-top: 2px; }
+  .request-card.free { color: var(--text); border-color: #FFFFFF66; background: var(--bg); }
+  .request-card.top { color: var(--yellow); border-color: var(--yellow); background: var(--barrel); }
+  .request-card.top .request-effect { color: var(--text); }
+  .request-card.instant { color: var(--bg); border-color: var(--amber); background: var(--amber); }
+  .request-card.battle { color: var(--bg); border-color: var(--yellow); background: var(--yellow); }
+  .request-action .icon { display: inline-block; width: 26px; height: 26px; vertical-align: -4px; }
+  .join-support { display: flex; justify-content: space-between; gap: 20px; margin-top: 8px; font-size: 26px; line-height: 32px; }
+  .power { color: var(--yellow); white-space: nowrap; }
+  .power span { padding-left: 10px; }
+  .brand-block { flex-shrink: 0; }
+  .wordmark { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-family: var(--display); font-size: 34px; line-height: 42px; font-weight: 900; text-transform: uppercase; }
+  .wordmark svg { width: 27px; height: 35px; color: var(--yellow); }
+  .wordmark b { font-weight: 900; color: var(--yellow); } .wordmark span { font-weight: 900; color: var(--text); }
+</style>
+</head>
+<body>
+  <main class="screen" aria-label="Telão da conveniência EsquentaRadio">
+    <section class="advert" aria-label="Anúncio sem som: Combo Esquenta, duas latas mais gelo por dezenove reais e noventa centavos">
+      <div class="ad-head">
+        <span class="ad-label">Anúncio</span>
+        <span class="mute"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5ZM16 9l5 6m0-6-5 6"/></svg>Sem som</span>
+      </div>
+      <div class="offer">
+        <p class="eyebrow">—— COMBO ——</p>
+        <h1>COMBO<span>ESQUENTA</span></h1>
+        <p class="contents">2 latas + gelo</p>
+        <p class="price"><span class="currency">R$</span><span class="amount">19<span class="cents">,90</span></span></p>
+        <p class="ad-cta">DEU VONTADE? É NO ESQUENTA.</p>
+      </div>
+      <div class="product-scene" aria-hidden="true">
+        <div class="halo"></div><div class="product-shadow"></div>
+        <div class="can two"><div class="can-label"><svg viewBox="0 0 40 52" fill="currentColor"><path d="M23 1C30 17 11 18 21 28c2-7 8-8 8-15 19 20 9 38-9 38C3 51-7 32 8 17c-1 10 2 14 5 15C7 16 25 15 23 1Z"/></svg><strong>ESQUENTA</strong><span>GELADA</span></div><i class="drop"></i><i class="drop d2"></i><i class="drop d3"></i></div>
+        <div class="can one"><div class="can-label"><svg viewBox="0 0 40 52" fill="currentColor"><path d="M23 1C30 17 11 18 21 28c2-7 8-8 8-15 19 20 9 38-9 38C3 51-7 32 8 17c-1 10 2 14 5 15C7 16 25 15 23 1Z"/></svg><strong>ESQUENTA</strong><span>GELADA</span></div><i class="drop"></i><i class="drop d2"></i><i class="drop d3"></i></div>
+        <div class="ice a"></div><div class="ice b"></div><div class="ice c"></div>
+      </div>
+      <p class="cold-stamp">NO PONTO DO ESQUENTA.</p>
+      <p class="ad-legal">Proibida a venda para menores de 18 anos. Beba com moderação.</p>
+      <div class="ad-foot"><div class="dots" aria-label="Anúncio 1 de 3"><i class="dot active"></i><i class="dot"></i><i class="dot"></i></div><span class="ad-count">01 / 03</span></div>
+      <div class="ad-timer" role="progressbar" aria-label="Tempo do anúncio" aria-valuenow="63" aria-valuemin="0" aria-valuemax="100"></div>
+    </section>
+
+    <aside class="music-panel" aria-label="Música atual e próximos pedidos">
+      <section class="now" aria-labelledby="now-title">
+        <div class="now-head"><h2 id="now-title">Tocando agora</h2><div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+        <div class="song">
+          <div class="cover" role="img" aria-label="Capa ilustrada de Chitãozinho e Xororó"><span>C&amp;X</span></div>
+          <div class="song-info"><h3>Evidências</h3><p class="artist">Chitãozinho &amp; Xororó · karaokê</p><p class="requested">Pedido por <strong>@Rafa</strong></p></div>
+        </div>
+        <div class="now-bottom">
+          <span class="badge agora"><svg class="icon" viewBox="0 0 24 24" role="img" aria-label="Protegida"><path d="m12 3 8 3v5c0 5-5 8-8 10-3-2-8-5-8-10V6l8-3Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>Tocar agora 3cr</span>
+          <div class="progress"><div class="times"><span>2:14</span><span>4:38</span></div><div class="track" role="progressbar" aria-label="Progresso de Evidências" aria-valuenow="134" aria-valuemin="0" aria-valuemax="278"><span></span></div></div>
+        </div>
+      </section>
+      <div class="queue-head"><h2 id="queue-title">A seguir</h2><span>Espera estimada</span></div>
+      <ol class="queue" aria-labelledby="queue-title">
+        <li aria-label="Pense em Mim, Leandro e Leonardo, pedido de Bia, Topo 1 crédito, aproximadamente 2 minutos"><span class="position">01</span><div><h3 class="queue-title">Pense em Mim</h3><p class="queue-meta"><span>@Bia</span><span class="badge topo">Topo 1cr</span></p></div><span class="wait">~2 min</span></li>
+        <li aria-label="Ai Se Eu Te Pego, cover acústico, pedido de Dudu, Topo 1 crédito, aproximadamente 6 minutos"><span class="position">02</span><div><h3 class="queue-title">Ai Se Eu Te Pego</h3><p class="queue-meta"><span>@Dudu · cover acústico</span><span class="badge topo">Topo 1cr</span></p></div><span class="wait">~6 min</span></li>
+        <li aria-label="Tempo Perdido, Legião Urbana, pedido de Carla, grátis, aproximadamente 9 minutos"><span class="position">03</span><div><h3 class="queue-title">Tempo Perdido</h3><p class="queue-meta"><span>@Carla</span><span class="badge gratis">Grátis</span></p></div><span class="wait">~9 min</span></li>
+        <li aria-label="Tá Escrito, Grupo Revelação, pedido de Calebe, grátis, aproximadamente 13 minutos"><span class="position">04</span><div><h3 class="queue-title">Tá Escrito</h3><p class="queue-meta"><span>@Calebe</span><span class="badge gratis">Grátis</span></p></div><span class="wait">~13 min</span></li>
+        <li aria-label="Envolver, Anitta, pedido de Mari, grátis, aproximadamente 16 minutos"><span class="position">05</span><div><h3 class="queue-title">Envolver</h3><p class="queue-meta"><span>@Mari</span><span class="badge gratis">Grátis</span></p></div><span class="wait">~16 min</span></li>
+      </ol>
+    </aside>
+  </main>
+
+  <footer class="join" aria-label="Peça sua música pelo celular">
+    <!-- QR demonstrativo: codifica o texto EsquentaRadio, sem inventar um endereço de produção. -->
+    <div class="qr-block"><h2>COMO PEDIR</h2>
+    <svg class="qr" viewBox="0 0 29 29" role="img" aria-label="QR code demonstrativo do EsquentaRadio; endereço de produção não fornecido" shape-rendering="crispEdges">
+      <rect width="29" height="29" fill="#FFFFFF"/>
+      <path fill="#121110" d="M4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM15 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM18 7h1v1h-1zM20 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM21 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM12 11h1v1h-1zM13 11h1v1h-1zM15 11h1v1h-1zM16 11h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM17 12h1v1h-1zM18 12h1v1h-1zM22 12h1v1h-1zM4 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM17 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM21 13h1v1h-1zM24 13h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM7 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM4 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM9 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM16 15h1v1h-1zM19 15h1v1h-1zM5 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM23 17h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM23 18h1v1h-1zM24 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM19 20h1v1h-1zM21 20h1v1h-1zM23 20h1v1h-1zM4 21h1v1h-1zM6 21h1v1h-1zM7 21h1v1h-1zM8 21h1v1h-1zM10 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM23 21h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM7 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM23 23h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM7 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1z"/>
+    </svg>
+    </div>
+    <div class="join-copy">
+      <div class="join-heading"><h2>APONTA A CÂMERA E PEDE TUA MÚSICA</h2><div class="brand-block"><div class="wordmark"><svg viewBox="0 0 40 52" fill="currentColor" aria-hidden="true"><path d="M23 1C30 17 11 18 21 28c2-7 8-8 8-15 19 20 9 38-9 38C3 51-7 32 8 17c-1 10 2 14 5 15C7 16 25 15 23 1Z"/></svg><div><b>Esquenta</b><span>Radio</span></div></div></div></div>
+      <div class="prices" aria-label="Como pedir: da esquerda para a direita aumenta o poder do pedido">
+        <article class="request-card free"><p class="request-price">GRÁTIS</p><p class="request-action">Entrar na fila</p><p class="request-effect">Vai pro fim da fila · 1 a cada 5 min</p></article>
+        <article class="request-card top"><p class="request-price">1 CRÉDITO</p><p class="request-action">Topo</p><p class="request-effect">Passa na frente das grátis</p></article>
+        <article class="request-card instant"><p class="request-price">3 CRÉDITOS</p><p class="request-action">Tocar agora <svg class="icon" viewBox="0 0 24 24" role="img" aria-label="Escudo"><path d="m12 3 8 3v5c0 5-5 8-8 10-3-2-8-5-8-10V6l8-3Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg></p><p class="request-effect">Corta a música atual e toca na hora</p></article>
+        <article class="request-card battle"><p class="request-price">5 CRÉDITOS</p><p class="request-action">Derrubar <svg class="icon" viewBox="0 0 24 24" role="img" aria-label="Espadas cruzadas"><path d="m4 3 3 1 13 13-3 3L4 7 4 3ZM20 3l-3 1-5 5m-3 3-5 5 3 3 5-5M3 15l6 6m6-18 6 6M3 21l3-3m12 0 3 3"/></svg></p><p class="request-effect">Corta até quem pagou 3</p></article>
+      </div>
+      <div class="join-support"><p>1 crédito = R$ 1 · ganha 10 créditos no cadastro</p><p class="power">MAIS PODER <span aria-hidden="true">⟶</span></p><p>Aqui, você faz o som.</p></div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>EsquentaRadio · Celular</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --noite:#121110; --amarelo:#FFC400; --ambar:#F2A900; --barril:#2B1A10;
+    --bg:var(--noite); --surface:#1B1714; --surface-2:#231C17; --line:#3A2E25;
+    --text:#FFFFFF; --muted:#B8AFA6; --brand:var(--amarelo);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    width:1500px;height:940px;overflow:hidden;margin:0;
+    background:var(--bg);color:var(--text);
+    font-family:"Barlow","Arial",sans-serif;font-size:14px;line-height:1.3;
+    -webkit-font-smoothing:antialiased;
+  }
+  .stage{
+    width:1500px;height:940px;display:flex;justify-content:space-evenly;align-items:center;
+    background:var(--bg);
+  }
+  .col{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .cap{display:flex;align-items:center;gap:10px;height:22px;font-size:15px;font-weight:600;letter-spacing:.1px;white-space:nowrap}
+  .cap .n{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#121110;
+    font-size:12px;font-weight:700;display:grid;place-items:center}
+  .cap .s{color:var(--muted);font-weight:400}
+  .emo{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;font-weight:400}
+
+  /* ---------- moldura ---------- */
+  .phone{
+    width:406px;height:860px;border-radius:56px;padding:8px;
+    background:var(--surface-2);
+    box-shadow:0 0 0 1px #3A2E25, 0 30px 60px rgba(18,17,16,.55), 0 0 80px rgba(255,196,0,.06);
+  }
+  .screen{
+    position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;
+    background:var(--bg);
+  }
+  .island{position:absolute;top:11px;left:50%;margin-left:-61px;width:122px;height:35px;border-radius:20px;background:#121110;z-index:20}
+  .sbar{position:absolute;top:0;left:0;right:0;height:47px;z-index:19;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 38px}
+  .sbar .t{font-size:15px;font-weight:600;letter-spacing:.2px}
+  .sbar .ic{display:flex;align-items:center}
+  .home{position:absolute;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:var(--text);opacity:.85;z-index:30}
+  .content{position:absolute;top:47px;left:0;right:0;bottom:0;padding:0 16px;display:flex;flex-direction:column}
+
+  /* ---------- comuns ---------- */
+  .logo{display:flex;align-items:center;gap:6px;font-size:17px;letter-spacing:-.3px;white-space:nowrap}
+  .logo b{font-weight:700}
+  .logo span{font-weight:400}
+  .cover{flex:none;display:grid;place-items:center;color:#fff;font-weight:700;letter-spacing:.5px;position:relative;overflow:hidden;
+    text-shadow:0 1px 2px rgba(18,17,16,.35)}
+  .cover::after{content:none}
+  .c-ev{background:var(--barril);color:var(--amarelo)}
+  .c-pm{background:var(--surface-2);color:var(--amarelo)}
+  .c-as{background:var(--barril);color:var(--amarelo)}
+  .c-tp{background:var(--barril);color:var(--amarelo)}
+  .c-tp2{background:var(--surface-2);color:var(--amarelo)}
+  .c-tp3{background:var(--bg);color:var(--amarelo)}
+  .c-te{background:var(--barril);color:var(--amarelo)}
+  .c-en{background:var(--surface-2);color:var(--amarelo)}
+  .c-pg{background:var(--barril);color:var(--amarelo)}
+
+  .badge{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid transparent;line-height:1}
+  .b-gratis{color:var(--text);border-color:rgba(255,255,255,.4);background:transparent}
+  .b-topo{color:var(--amarelo);background:var(--barril);border-color:var(--amarelo)}
+  .b-agora{color:var(--noite);background:var(--ambar);border-color:var(--ambar)}
+  .b-derrubar{color:var(--noite);background:var(--amarelo);border-color:var(--amarelo);font-weight:700}
+
+  .wallet{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+  .wallet .bal{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+  .wallet .bal b{font-weight:700}
+  .btn-sm{height:28px;padding:0 10px;border-radius:999px;background:var(--brand);color:#121110;font-size:12.5px;font-weight:700;display:flex;align-items:center;white-space:nowrap}
+  .iconbtn{flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center}
+
+  /* ---------- tela 1 ---------- */
+  .hdr{height:52px;display:flex;align-items:center;justify-content:space-between;flex:none}
+  .np{flex:none;margin-top:6px;border-radius:20px;padding:14px;position:relative;
+    background:var(--barril);border:1px solid #3A2E25;
+    box-shadow:0 10px 30px rgba(255,196,0,.10)}
+  .np-top{display:flex;justify-content:space-between;align-items:center;height:20px}
+  .np-lbl{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--amarelo)}
+  .eq{display:flex;gap:2px;align-items:flex-end;height:12px}
+  .eq i{display:block;width:3px;border-radius:1px;background:var(--amarelo)}
+  .np-body{display:flex;gap:14px;margin-top:12px;align-items:center}
+  .np-body .cover{width:78px;height:78px;border-radius:14px}
+  .np-title{font-size:19px;font-weight:700;letter-spacing:-.2px}
+  .np-sub{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap}
+  .np-who{font-size:12.5px;margin-top:6px;white-space:nowrap}
+  .np-who b{font-weight:700}
+  .bar{margin-top:14px;height:6px;border-radius:3px;background:#3A2E25;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:48.2%;border-radius:3px;background:var(--brand)}
+  .bar i::after{content:"";position:absolute;right:-6px;top:-3px;width:12px;height:12px;border-radius:50%;background:var(--text);box-shadow:0 0 0 3px rgba(255,196,0,.35)}
+  .times{display:flex;justify-content:space-between;margin-top:8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .times .mid{color:var(--text)}
+
+  .notice{flex:none;margin-top:10px;height:42px;border-radius:14px;background:rgba(242,169,0,.08);border:1px solid rgba(242,169,0,.26);
+    display:flex;align-items:center;gap:9px;padding:0 12px;font-size:13px;white-space:nowrap}
+  .notice b{color:var(--amarelo);font-weight:700;font-variant-numeric:tabular-nums}
+  .notice .r{margin-left:auto;color:var(--muted);font-size:11.5px}
+
+  .search{flex:none;margin-top:10px;height:48px;border-radius:14px;background:var(--surface);border:1px solid var(--line);
+    display:flex;align-items:center;gap:10px;padding:0 14px;font-size:14px;color:var(--muted);white-space:nowrap}
+
+  .qh{flex:none;margin-top:16px;display:flex;justify-content:space-between;align-items:baseline}
+  .qh h3{margin:0;font-size:16px;font-weight:700}
+  .qh h3 span{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
+  .qh .mine{font-size:12.5px;color:var(--amarelo);font-weight:700}
+  .list{flex:none;margin-top:8px;border-radius:18px;background:var(--surface);border:1px solid var(--line);padding:4px 0}
+  .row{height:54px;display:flex;align-items:center;gap:10px;padding:0 12px 0 10px;position:relative}
+  .row + .row::before{content:"";position:absolute;top:0;left:84px;right:12px;height:1px;background:var(--line)}
+  .row .pos{width:14px;text-align:center;font-size:12px;color:var(--muted);font-weight:700;flex:none}
+  .row .cover{width:40px;height:40px;border-radius:10px;font-size:12.5px}
+  .row .tx{flex:1;min-width:0}
+  .row .tt{font-size:14px;font-weight:700;white-space:nowrap}
+  .row .st{font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap}
+  .row .rt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .row .eta{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .row.me{background:var(--barril);margin:2px 4px;border-radius:12px;padding-left:6px;padding-right:8px;
+    box-shadow:inset 0 0 0 1px rgba(255,196,0,.6)}
+  .row.me::before,.row.me + .row::before{display:none}
+  .row.me .eta{color:var(--amarelo);font-weight:700}
+  .you{display:inline-block;height:16px;line-height:16px;padding:0 6px;border-radius:999px;background:var(--amarelo);color:#121110;font-size:10.5px;font-weight:700;margin-left:5px;vertical-align:1px}
+
+  /* ---------- tela 2 ---------- */
+  .s2top{flex:none;display:flex;gap:10px;align-items:center;margin-top:6px}
+  .s2search{flex:1;height:46px;border-radius:14px;background:var(--surface);border:1px solid var(--amarelo);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:15px;font-weight:600}
+  .s2search .x{margin-left:auto;width:20px;height:20px;border-radius:50%;background:var(--line);display:grid;place-items:center}
+  .reslbl{flex:none;margin-top:14px;font-size:12px;color:var(--muted)}
+  .res{flex:none;display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;margin-top:8px}
+  .res .cover{width:56px;height:56px;border-radius:12px;font-size:16px}
+  .res .tt{font-size:15.5px;font-weight:700;white-space:nowrap}
+  .res .st{font-size:12.5px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .dur{font-size:11.5px;font-weight:700;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+  .res.sel{position:relative;z-index:6;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--amarelo),0 12px 30px rgba(18,17,16,.6)}
+  .res .chk{margin-left:auto;width:24px;height:24px;border-radius:50%;background:var(--amarelo);display:grid;place-items:center;flex:none}
+  .scrim{position:absolute;inset:0;background:rgba(18,17,16,.66);z-index:5}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:#231C17;border-top:1px solid #3A2E25;border-radius:28px 28px 0 0;
+    padding:10px 16px 30px;box-shadow:0 -20px 50px rgba(18,17,16,.55)}
+  .grab{width:40px;height:5px;border-radius:3px;background:#3A2E25;margin:0 auto 12px}
+  .sh-h{display:flex;justify-content:space-between;align-items:baseline}
+  .sh-h h3{margin:0;font-size:18px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+  .sh-h .sal{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .sh-h .sal b{color:var(--text)}
+  .ctx{margin-top:10px;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;color:var(--muted);white-space:nowrap}
+  .ctx b{color:var(--text);font-weight:700}
+  .ctx .badge{height:18px;font-size:10.5px;padding:0 6px}
+  .opts{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .opt{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+  .opt .oi{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px}
+  .opt .ob{flex:1;min-width:0}
+  .opt .ot{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700;height:20px;white-space:nowrap}
+  .opt .od{font-size:12.3px;color:var(--muted);margin-top:3px;line-height:1.36}
+  .opt .on{font-size:11.5px;margin-top:5px;line-height:1.3;font-weight:600;white-space:nowrap}
+  .opt .op{flex:none;align-self:center;text-align:right;min-width:48px}
+  .opt .op .v{font-size:20px;font-weight:700;line-height:1}
+  .opt .op .u{font-size:11px;color:var(--muted);margin-top:3px}
+  .opt.off{opacity:1}
+  .opt.off .oi,.opt.off .od,.opt.off .clock{opacity:.5}
+  .opt.off .oi{background:var(--surface-2);border:1px dashed var(--muted)}
+  .clock{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+  .o-topo .oi{background:rgba(242,169,0,.14)}
+  .o-agora .oi{background:rgba(255,196,0,.16)}
+  .o-der .oi{background:rgba(255,196,0,.2)}
+  .o-der.sel{background:var(--barril);border:1.5px solid var(--amarelo);box-shadow:0 8px 24px rgba(255,196,0,.18)}
+  .avail{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px;border-radius:999px;background:var(--amarelo);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.2px}
+  .warn{margin-top:12px;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .cta{margin-top:10px;height:52px;border-radius:16px;background:var(--amarelo);display:flex;align-items:center;justify-content:center;gap:8px;
+    font-size:16px;font-weight:700;color:#fff;box-shadow:0 10px 26px rgba(255,196,0,.35)}
+  .cta .pill{height:24px;padding:0 9px;border-radius:999px;background:rgba(18,17,16,.22);font-size:13px;display:inline-flex;align-items:center}
+
+  /* ---------- tela 3 ---------- */
+  .s3top{flex:none;height:52px;display:flex;align-items:center;gap:12px;margin-top:4px}
+  .s3top h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+  .lead{flex:none;font-size:13px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .lead b{color:var(--text);font-weight:700}
+  .packs{flex:none;margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .pk{height:88px;border-radius:16px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+  .pk .q{font-size:24px;font-weight:700;line-height:1}
+  .pk .l{font-size:11px;color:var(--muted);margin-top:3px}
+  .pk .p{font-size:12.5px;font-weight:700;margin-top:7px}
+  .pk.sel{background:var(--barril);border:1.5px solid var(--amarelo);box-shadow:0 8px 22px rgba(255,196,0,.18)}
+  .pk.sel .q{color:var(--amarelo)}
+  .pk .ck{position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;background:var(--amarelo);display:grid;place-items:center;border:2px solid var(--bg)}
+  .pix{flex:none;margin-top:14px;border-radius:20px;background:var(--surface);border:1px solid var(--line);padding:14px}
+  .pix-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;white-space:nowrap}
+  .pix-h b{font-weight:700}
+  .pix-h .exp{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .pix-b{display:flex;gap:14px;margin-top:12px;align-items:center}
+  .qr{flex:none;width:142px;height:142px;border-radius:14px;background:#fff;padding:7px}
+  .qr svg{display:block}
+  .kv{flex:1;display:flex;flex-direction:column;gap:9px}
+  .kv .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+  .kv .v{font-size:17px;font-weight:700;margin-top:1px;white-space:nowrap}
+  .kv .v.f{color:var(--amarelo)}
+  .copy{margin-top:14px;height:48px;border-radius:14px;background:var(--brand);color:#121110;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700}
+  .wait{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .wait b{color:var(--text);font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--amarelo);box-shadow:0 0 0 4px rgba(242,169,0,.18);flex:none}
+  .exh{flex:none;margin-top:16px;display:flex;justify-content:space-between;align-items:baseline}
+  .exh h3{margin:0;font-size:16px;font-weight:700}
+  .exh span{font-size:12.5px;color:var(--muted)}
+  .ex{flex:none;margin-top:8px;border-radius:18px;background:var(--surface);border:1px solid var(--line);padding:2px 0}
+  .er{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;position:relative}
+  .er + .er::before{content:"";position:absolute;top:0;left:52px;right:12px;height:1px;background:var(--line)}
+  .er .ei{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:14px}
+  .er .el{flex:1;min-width:0}
+  .er .et{font-size:13.5px;font-weight:700;white-space:nowrap}
+  .er .ed{font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .er .ea{text-align:right;flex:none}
+  .er .ev{font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums}
+  .er .es{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .plus{color:#FFC400}
+  .minus{color:var(--text)}
+  /* Tipografia oficial e ajustes de encaixe para as tr?s telas. */
+  .logo{font-family:"Big Shoulders Display","Impact",sans-serif;font-synthesis:none;font-weight:900;text-transform:uppercase;font-size:21px;letter-spacing:0;gap:4px}
+  .logo b{font-weight:900;color:var(--amarelo)}
+  .logo span{font-weight:900;color:var(--text)}
+  .cap .n,.np-title,.qh h3,.row .tt,.res .tt,.sh-h h3,.opt .ot,
+  .opt .op .v,.s3top h2,.pk .q,.pk .p,.kv .v,.exh h3,.er .ev{
+    font-family:"Big Shoulders Display","Impact",sans-serif;font-synthesis:none;font-weight:800;text-transform:uppercase;
+  }
+  .np-title,.qh h3,.row .tt,.res .tt,.sh-h h3,.opt .ot,.s3top h2,.pk .q,.pk .p,.kv .v,.exh h3{color:var(--amarelo)}
+  .badge,.avail{font-family:"Barlow","Arial",sans-serif;text-transform:none;font-weight:700}
+  .qh h3 span{font-family:"Barlow","Arial",sans-serif;text-transform:none;font-weight:400}
+  .cap .n{font-size:15px}
+  .np-title{font-size:25px;line-height:1.1}
+  .qh h3,.exh h3{font-size:21px;line-height:1.2}
+  .row .tt{font-size:18px;line-height:1.15}
+  .res .tt{font-size:20px;line-height:1.15}
+  .sh-h h3{font-size:23px;line-height:1.2}
+  .opt .ot{font-size:20px;line-height:1.1;gap:6px}
+  .opt .op .v{font-size:27px;line-height:1.1;color:var(--amarelo)}
+  .s3top h2{font-size:25px}
+  .pk .q{font-size:30px;line-height:1.1}
+  .pk .p{font-size:18px;line-height:1.1;margin-top:5px}
+  .kv .v{font-size:22px;line-height:1.1}
+  .er .ev{font-size:20px;line-height:1.1}
+  .cover{font-family:"Big Shoulders Display","Impact",sans-serif;font-weight:800;text-shadow:none}
+  .o-topo .oi{background:var(--barril);border:1px solid var(--amarelo)}
+  .o-agora .oi{background:var(--ambar);color:var(--noite)}
+  .o-der .oi{background:var(--amarelo);color:var(--noite)}
+  .avail{color:var(--noite)}
+  .cta{border-radius:999px;color:var(--noite);font-weight:700;box-shadow:none}
+  .cta .pill{background:var(--noite);color:var(--amarelo);font-weight:700}
+  .copy{border-radius:999px}
+  .wallet{gap:6px;padding-left:8px}
+  .wallet .bal{gap:4px;font-size:12px}
+  .btn-sm{padding:0 9px;font-size:12px}
+  .np-sub{font-size:12.5px}
+  .opt{gap:9px}
+  .opt .op{min-width:42px}
+  .wait{gap:6px;font-size:11.5px}
+  .hdr{gap:8px}
+  .logo{font-size:19px;flex:1;min-width:0}
+  .logo>div{min-width:0;white-space:nowrap;line-height:1.2}
+  .logo svg{flex:none}
+  .wallet{flex:none}
+  .np-title,.row .tt,.res .tt,.pk .q,.kv .v,.er .ev{line-height:1.25}
+  .row .tt{font-size:17px;white-space:normal}
+  .row .st{font-size:11.5px}
+  .row .tx{align-self:center}
+  .sh-h{gap:8px}
+  .sh-h h3{font-size:21px;white-space:normal;min-width:0;line-height:1.2}
+  .sh-h .sal{flex:none}
+  .opt .ot{height:auto;min-height:22px;flex-wrap:wrap;line-height:1.25}
+  .s3top h2{font-size:23px;white-space:normal;line-height:1.2}
+  .res .tt{white-space:normal}
+  .np-sub{white-space:normal}
+  .pix-h{gap:6px;font-size:12px}
+  .pix-h .exp{font-size:11px;flex:none}
+  .wait{font-size:11px;gap:5px}
+  .pk{height:92px}
+</style>
+</head>
+<body>
+
+<!-- S?mbolos compartilhados da marca em cores s?lidas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="flame" viewBox="0 0 24 24">
+      <path fill="#FFC400" d="M12.6 1.8c.7 3.2 2.7 5 4.4 7 1.5 1.8 2.6 3.7 2.6 6.2A7.4 7.4 0 0 1 12.2 22.4 7.4 7.4 0 0 1 4.8 15c0-3 1.4-5 3.1-6.5.2 1.7.9 3 2.1 3.7-.3-4 1-7.7 2.6-10.4z"/>
+      <path fill="#121110" d="M12.2 13c1.7 1.6 3 3 3 4.8a3 3 0 0 1-6 0c0-1.8 1.3-3.2 3-4.8z"/>
+    </symbol>
+    <symbol id="logoMark" viewBox="0 0 30 24">
+      <use href="#flame" x="0" y="0" width="24" height="24"/>
+      <path d="M22.5 8.2a6 6 0 0 1 0 7.6M25.6 5.6a10 10 0 0 1 0 12.8" fill="none" stroke="#FFC400" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sb" viewBox="0 0 72 14">
+      <rect x="0" y="9" width="3" height="4" rx="1" fill="#FFFFFF"/>
+      <rect x="5" y="6.5" width="3" height="6.5" rx="1" fill="#FFFFFF"/>
+      <rect x="10" y="4" width="3" height="9" rx="1" fill="#FFFFFF"/>
+      <rect x="15" y="1.5" width="3" height="11.5" rx="1" fill="#FFFFFF"/>
+      <path d="M30 4.5a9 9 0 0 1 12 0M32.2 7.4a5.6 5.6 0 0 1 7.6 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="36" cy="11" r="1.6" fill="#FFFFFF"/>
+      <rect x="47.5" y="1.5" width="21" height="11" rx="3.2" fill="none" stroke="#FFFFFF" stroke-opacity=".5"/>
+      <rect x="49.5" y="3.5" width="14" height="7" rx="1.6" fill="#FFFFFF"/>
+      <rect x="69.6" y="5" width="1.6" height="4" rx=".8" fill="#FFFFFF" fill-opacity=".5"/>
+    </symbol>
+    <symbol id="coin" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="7" fill="#FFC400"/>
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#121110" stroke-opacity=".35" stroke-width="1.2"/>
+      <path d="M8 5.2v5.6" stroke="#121110" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="back" viewBox="0 0 16 16">
+      <path d="M10 3L5 8l5 5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="clockI" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M10 6v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="lupa" viewBox="0 0 20 20">
+      <circle cx="8.5" cy="8.5" r="5.8" fill="none" stroke="#B8AFA6" stroke-width="2"/>
+      <path d="M13 13l4.2 4.2" stroke="#B8AFA6" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="up" viewBox="0 0 20 20">
+      <path d="M10 15.5V5M5.5 9.5L10 5l4.5 4.5M5 2.5h10" fill="none" stroke="#FFC400" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 12 12">
+      <path d="M2.5 6.2l2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+
+  <!-- ============ TELA 1 · INÍCIO ============ -->
+  <div class="col">
+    <div class="cap"><span class="n">1</span>Início <span class="s">· fila ao vivo</span></div>
+    <div class="phone"><div class="screen">
+      <div class="island"></div>
+      <div class="sbar"><span class="t">22:47</span><span class="ic"><svg width="72" height="14"><use href="#sb"/></svg></span></div>
+
+      <div class="content">
+        <div class="hdr">
+          <div class="logo"><svg width="28" height="22"><use href="#logoMark"/></svg><div><b>Esquenta</b><span>Radio</span></div></div>
+          <div class="wallet">
+            <div class="bal"><svg width="15" height="15"><use href="#coin"/></svg><b>8</b> créditos</div>
+            <div class="btn-sm">Recarregar</div>
+          </div>
+        </div>
+
+        <div class="np">
+          <div class="np-top">
+            <div class="np-lbl"><span class="eq"><i style="height:6px"></i><i style="height:12px"></i><i style="height:8px"></i><i style="height:10px"></i></span>TOCANDO AGORA</div>
+            <span class="badge b-agora"><span class="emo">🛡️</span>3cr</span>
+          </div>
+          <div class="np-body">
+            <div class="cover c-ev">
+              <svg width="34" height="34" viewBox="0 0 24 24" style="position:relative;z-index:1"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#fff"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div style="min-width:0">
+              <div class="np-title">Evidências</div>
+              <div class="np-sub">Chitãozinho &amp; Xororó · karaokê</div>
+              <div class="np-who">pedido por <b>@Rafa</b> · <span style="color:var(--amarelo)">Tocar agora</span></div>
+            </div>
+          </div>
+          <div class="bar"><i></i></div>
+          <div class="times"><span>2:14</span><span class="mid">só Derrubar <span class="emo">⚔️</span> 5cr corta esta</span><span>4:38</span></div>
+        </div>
+
+        <div class="notice">
+          <svg width="18" height="18" style="color:#FFC400"><use href="#clockI"/></svg>
+          <span>Seu próximo grátis em <b>3:12</b></span>
+          <span class="r">1 a cada 5 min</span>
+        </div>
+
+        <div class="search">
+          <svg width="18" height="18"><use href="#lupa"/></svg>
+          Buscar música ou colar link do YouTube
+        </div>
+
+        <div class="qh"><h3>Fila<span>6 músicas</span></h3><span class="mine">Sua toca em ~9 min</span></div>
+
+        <div class="list">
+          <div class="row">
+            <span class="pos">1</span><div class="cover c-pm">PM</div>
+            <div class="tx"><div class="tt">Pense em Mim</div><div class="st">Leandro &amp; Leonardo · @Bia</div></div>
+            <div class="rt"><span class="badge b-topo">Topo 1cr</span><span class="eta">~2 min</span></div>
+          </div>
+          <div class="row">
+            <span class="pos">2</span><div class="cover c-as">AS</div>
+            <div class="tx"><div class="tt">Ai Se Eu Te Pego</div><div class="st">cover acústico · @Dudu</div></div>
+            <div class="rt"><span class="badge b-topo">Topo 1cr</span><span class="eta">~6 min</span></div>
+          </div>
+          <div class="row me">
+            <span class="pos" style="color:var(--amarelo)">3</span><div class="cover c-tp">TP</div>
+            <div class="tx"><div class="tt">Tempo Perdido</div><div class="st">Legião Urbana · @Carla<span class="you">você</span></div></div>
+            <div class="rt"><span class="badge b-gratis">Grátis</span><span class="eta">~9 min</span></div>
+          </div>
+          <div class="row">
+            <span class="pos">4</span><div class="cover c-te">TE</div>
+            <div class="tx"><div class="tt">Tá Escrito</div><div class="st">Grupo Revelação · @Calebe</div></div>
+            <div class="rt"><span class="badge b-gratis">Grátis</span><span class="eta">~13 min</span></div>
+          </div>
+          <div class="row">
+            <span class="pos">5</span><div class="cover c-en">EN</div>
+            <div class="tx"><div class="tt">Envolver</div><div class="st">Anitta · @Mari</div></div>
+            <div class="rt"><span class="badge b-gratis">Grátis</span><span class="eta">~16 min</span></div>
+          </div>
+          <div class="row">
+            <span class="pos">6</span><div class="cover c-pg">PG</div>
+            <div class="tx"><div class="tt">Pagode medley ao vivo</div><div class="st">@Thiago</div></div>
+            <div class="rt"><span class="badge b-gratis">Grátis</span><span class="eta">~20 min</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div></div>
+  </div>
+
+  <!-- ============ TELA 2 · ESCOLHER COMO PEDIR ============ -->
+  <div class="col">
+    <div class="cap"><span class="n">2</span>Escolher como pedir</div>
+    <div class="phone"><div class="screen">
+      <div class="island"></div>
+      <div class="sbar"><span class="t">22:47</span><span class="ic"><svg width="72" height="14"><use href="#sb"/></svg></span></div>
+
+      <div class="content">
+        <div class="s2top">
+          <div class="iconbtn"><svg width="16" height="16"><use href="#back"/></svg></div>
+          <div class="s2search">
+            <svg width="17" height="17"><use href="#lupa"/></svg>
+            Tempo Perdido
+            <span class="x"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+        <div class="reslbl">8 resultados · toque para escolher</div>
+        <div class="res sel">
+          <div class="cover c-tp">TP</div>
+          <div style="min-width:0">
+            <div class="tt">Tempo Perdido</div>
+            <div class="st">Legião Urbana <span class="dur">5:02</span></div>
+          </div>
+          <span class="chk" style="color:#121110"><svg width="12" height="12"><use href="#check"/></svg></span>
+        </div>
+        <div class="res">
+          <div class="cover c-tp2">TP</div>
+          <div><div class="tt">Tempo Perdido (Ao Vivo)</div><div class="st">Legião Urbana <span class="dur">5:37</span></div></div>
+        </div>
+        <div class="res">
+          <div class="cover c-tp3">TP</div>
+          <div><div class="tt">Tempo Perdido · acústico</div><div class="st">Voz e Violão <span class="dur">4:51</span></div></div>
+        </div>
+      </div>
+
+      <div class="scrim"></div>
+
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="sh-h"><h3>Como você quer pedir?</h3><span class="sal">Saldo <b>8 créditos</b></span></div>
+        <div class="ctx">
+          <span style="color:var(--amarelo)">●</span>Tocando: <b>Evidências</b><span class="badge b-agora"><span class="emo">🛡️</span>3cr</span><span>só um 5 corta</span>
+        </div>
+
+        <div class="opts">
+          <div class="opt off">
+            <div class="oi"><svg width="18" height="18" style="color:#B8AFA6"><use href="#clockI"/></svg></div>
+            <div class="ob">
+              <div class="ot">Grátis <span class="badge b-gratis">fim da fila</span></div>
+              <div class="od">1 a cada 5 min · disponível em 3:12</div>
+            </div>
+            <div class="op"><span class="clock">3:12</span></div>
+          </div>
+
+          <div class="opt o-topo">
+            <div class="oi"><svg width="20" height="20"><use href="#up"/></svg></div>
+            <div class="ob">
+              <div class="ot">Topo da fila <span class="badge b-topo">Topo 1cr</span></div>
+              <div class="od">Passa na frente das grátis, sem garantia de ser a próxima.</div>
+            </div>
+            <div class="op"><div class="v" style="color:var(--amarelo)">1</div><div class="u">crédito</div></div>
+          </div>
+
+          <div class="opt o-agora">
+            <div class="oi emo">🛡️</div>
+            <div class="ob">
+              <div class="ot">Tocar agora <span class="badge b-agora"><span class="emo">🛡️</span>3cr</span></div>
+              <div class="od">Corta a atual e toca na hora; só um 5 corta a sua.</div>
+              <div class="on" style="color:var(--amarelo)">Agora: entra como a 1ª da fila.</div>
+            </div>
+            <div class="op"><div class="v" style="color:var(--amarelo)">3</div><div class="u">créditos</div></div>
+          </div>
+
+          <div class="opt o-der sel">
+            <div class="oi emo">⚔️</div>
+            <div class="ob">
+              <div class="ot">Derrubar <span class="avail"><svg width="9" height="9" style="color:#fff"><use href="#check"/></svg>Disponível</span></div>
+              <div class="od">Corta a atual, até uma de 3. Ninguém corta a sua.</div>
+              <div class="on" style="color:#FFC400">A atual é de 3: pode derrubar.</div>
+            </div>
+            <div class="op"><div class="v" style="color:#FFC400">5</div><div class="u">créditos</div></div>
+          </div>
+        </div>
+
+        <div class="warn">
+          <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="#B8AFA6" stroke-width="1.5"/><path d="M8 7.2v4" stroke="#B8AFA6" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1" fill="#B8AFA6"/></svg>
+          Músicas cortadas saem da fila · sem reembolso
+        </div>
+        <div class="cta"><span class="emo">⚔️</span>Derrubar e tocar <span class="pill">5 créditos</span></div>
+      </div>
+      <div class="home"></div>
+    </div></div>
+  </div>
+
+  <!-- ============ TELA 3 · RECARREGAR ============ -->
+  <div class="col">
+    <div class="cap"><span class="n">3</span>Recarregar créditos <span class="s">· Pix</span></div>
+    <div class="phone"><div class="screen">
+      <div class="island"></div>
+      <div class="sbar"><span class="t">22:47</span><span class="ic"><svg width="72" height="14"><use href="#sb"/></svg></span></div>
+
+      <div class="content">
+        <div class="s3top">
+          <div class="iconbtn"><svg width="16" height="16"><use href="#back"/></svg></div>
+          <h2>Recarregar créditos</h2>
+        </div>
+        <div class="lead"><svg width="15" height="15"><use href="#coin"/></svg>Saldo atual <b>8 créditos</b> · R$ 1 = 1 crédito</div>
+
+        <div class="packs">
+          <div class="pk"><div class="q">5</div><div class="l">créditos</div><div class="p">R$ 5</div></div>
+          <div class="pk sel"><div class="q">10</div><div class="l">créditos</div><div class="p">R$ 10</div>
+            <span class="ck" style="color:#121110"><svg width="10" height="10"><use href="#check"/></svg></span></div>
+          <div class="pk"><div class="q">20</div><div class="l">créditos</div><div class="p">R$ 20</div></div>
+          <div class="pk"><div class="q">50</div><div class="l">créditos</div><div class="p">R$ 50</div></div>
+        </div>
+
+        <div class="pix">
+          <div class="pix-h">
+            <span><b>Pix</b> · escaneie ou copie o código</span>
+            <span class="exp"><svg width="12" height="12" style="color:#B8AFA6"><use href="#clockI"/></svg>expira em 14:32</span>
+          </div>
+          <div class="pix-b">
+            <div class="qr">
+              <svg width="128" height="128" viewBox="-1 -1 27 27" shape-rendering="crispEdges" aria-label="QR code Pix">
+                <path fill="#121110" fill-rule="evenodd" d="M0 0h7v7h-7zM1 1h5v5h-5zM2 2h3v3h-3zM18 0h7v7h-7zM19 1h5v5h-5zM20 2h3v3h-3zM0 18h7v7h-7zM1 19h5v5h-5zM2 20h3v3h-3z"/>
+                <path fill="#121110" d="M8 0h2v1h-2zM11 0h1v1h-1zM13 0h2v1h-2zM16 0h1v1h-1zM9 1h4v1h-4zM15 1h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM12 2h2v1h-2zM16 2h1v1h-1zM9 3h2v1h-2zM13 3h1v1h-1zM15 3h2v1h-2zM8 4h1v1h-1zM11 4h2v1h-2zM14 4h1v1h-1zM8 5h2v1h-2zM12 5h2v1h-2zM16 5h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM9 7h1v1h-1zM11 7h2v1h-2zM15 7h1v1h-1zM0 8h2v1h-2zM3 8h1v1h-1zM6 8h1v1h-1zM8 8h2v1h-2zM12 8h1v1h-1zM14 8h2v1h-2zM18 8h1v1h-1zM20 8h2v1h-2zM24 8h1v1h-1zM1 9h4v1h-4zM7 9h1v1h-1zM9 9h1v1h-1zM11 9h3v1h-3zM16 9h3v1h-3zM22 9h2v1h-2zM0 10h1v1h-1zM3 10h2v1h-2zM6 10h1v1h-1zM8 10h1v1h-1zM16 10h1v1h-1zM19 10h2v1h-2zM23 10h2v1h-2zM2 11h1v1h-1zM5 11h2v1h-2zM8 11h2v1h-2zM15 11h3v1h-3zM21 11h1v1h-1zM24 11h1v1h-1zM0 12h2v1h-2zM3 12h1v1h-1zM6 12h1v1h-1zM9 12h1v1h-1zM16 12h1v1h-1zM18 12h2v1h-2zM22 12h1v1h-1zM1 13h2v1h-2zM4 13h1v1h-1zM7 13h2v1h-2zM15 13h1v1h-1zM17 13h1v1h-1zM20 13h3v1h-3zM24 13h1v1h-1zM0 14h1v1h-1zM3 14h3v1h-3zM8 14h1v1h-1zM16 14h2v1h-2zM19 14h1v1h-1zM23 14h1v1h-1zM2 15h1v1h-1zM4 15h1v1h-1zM6 15h2v1h-2zM9 15h2v1h-2zM12 15h2v1h-2zM15 15h1v1h-1zM18 15h1v1h-1zM21 15h2v1h-2zM24 15h1v1h-1zM0 16h2v1h-2zM3 16h1v1h-1zM5 16h1v1h-1zM8 16h1v1h-1zM11 16h1v1h-1zM14 16h3v1h-3zM19 16h2v1h-2zM23 16h1v1h-1zM8 17h2v1h-2zM11 17h1v1h-1zM14 17h1v1h-1zM17 17h2v1h-2zM21 17h1v1h-1zM23 17h2v1h-2zM9 18h3v1h-3zM13 18h1v1h-1zM16 18h1v1h-1zM19 18h2v1h-2zM22 18h1v1h-1zM8 19h1v1h-1zM11 19h3v1h-3zM15 19h1v1h-1zM18 19h1v1h-1zM20 19h2v1h-2zM24 19h1v1h-1zM9 20h2v1h-2zM12 20h1v1h-1zM14 20h2v1h-2zM17 20h1v1h-1zM22 20h2v1h-2zM8 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM16 21h3v1h-3zM20 21h1v1h-1zM24 21h1v1h-1zM10 22h2v1h-2zM14 22h1v1h-1zM16 22h1v1h-1zM19 22h3v1h-3zM23 22h1v1h-1zM8 23h2v1h-2zM12 23h2v1h-2zM15 23h1v1h-1zM18 23h1v1h-1zM21 23h1v1h-1zM24 23h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM13 24h2v1h-2zM17 24h2v1h-2zM20 24h1v1h-1zM22 24h2v1h-2z"/>
+                <rect x="10.2" y="10.2" width="4.6" height="4.6" rx="1.1" fill="#121110" shape-rendering="geometricPrecision"/>
+                <use href="#flame" x="10.6" y="10.6" width="3.8" height="3.8" shape-rendering="geometricPrecision"/>
+              </svg>
+            </div>
+            <div class="kv">
+              <div><div class="k">Valor</div><div class="v">R$ 10,00</div></div>
+              <div><div class="k">Você recebe</div><div class="v f">10 créditos</div></div>
+              <div><div class="k">Saldo depois</div><div class="v">18 créditos</div></div>
+            </div>
+          </div>
+          <div class="copy">
+            <svg width="17" height="17" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="10" rx="2.2" fill="none" stroke="#121110" stroke-width="2"/><path d="M13 4.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v7.5A1.5 1.5 0 0 0 4 13h.5" fill="none" stroke="#121110" stroke-width="2" stroke-linecap="round"/></svg>
+            Copiar código Pix
+          </div>
+          <div class="wait"><span class="dot"></span><b>Aguardando pagamento…</b> o saldo atualiza sozinho</div>
+        </div>
+
+        <div class="exh"><h3>Extrato</h3><span>hoje · saldo 8</span></div>
+        <div class="ex">
+          <div class="er">
+            <div class="ei emo" style="background:rgba(255,196,0,.16)">🛡️</div>
+            <div class="el"><div class="et">Tocar agora</div><div class="ed">22:18</div></div>
+            <div class="ea"><div class="ev minus">−3</div><div class="es">saldo 8</div></div>
+          </div>
+          <div class="er">
+            <div class="ei" style="background:rgba(242,169,0,.14)"><svg width="15" height="15"><use href="#up"/></svg></div>
+            <div class="el"><div class="et">Topo da fila</div><div class="ed">21:52</div></div>
+            <div class="ea"><div class="ev minus">−1</div><div class="es">saldo 11</div></div>
+          </div>
+          <div class="er">
+            <div class="ei" style="background:rgba(255,196,0,.13)"><svg width="15" height="15" viewBox="0 0 20 20"><path d="M10 2.5l7.5 7.5-7.5 7.5L2.5 10z" fill="none" stroke="#FFC400" stroke-width="2" stroke-linejoin="round"/><path d="M10 7l3 3-3 3-3-3z" fill="#FFC400"/></svg></div>
+            <div class="el"><div class="et">Recarga Pix</div><div class="ed">21:47 · R$ 5,00</div></div>
+            <div class="ea"><div class="ev plus">+5</div><div class="es">saldo 12</div></div>
+          </div>
+          <div class="er">
+            <div class="ei emo" style="background:rgba(255,196,0,.16)">🛡️</div>
+            <div class="el"><div class="et">Tocar agora</div><div class="ed">21:30</div></div>
+            <div class="ea"><div class="ev minus">−3</div><div class="es">saldo 7</div></div>
+          </div>
+          <div class="er">
+            <div class="ei" style="background:rgba(255,196,0,.13)"><svg width="15" height="15" viewBox="0 0 20 20"><rect x="3" y="8" width="14" height="9" rx="1.8" fill="none" stroke="#FFC400" stroke-width="1.9"/><path d="M2.5 5.5h15v2.5h-15zM10 5.5V17" fill="none" stroke="#FFC400" stroke-width="1.9" stroke-linejoin="round"/></svg></div>
+            <div class="el"><div class="et">Bônus de cadastro</div><div class="ed">21:05</div></div>
+            <div class="ea"><div class="ev plus">+10</div><div class="es">saldo 10</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div></div>
+  </div>
+
+</div>
+</body>
+</html>
