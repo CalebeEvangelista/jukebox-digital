@@ -91,3 +91,4 @@ h2, h3 { font-family: var(--f-titulo); font-weight: 900; text-transform: upperca
 .wordmark img { width: 32px; height: 36px; object-fit: contain; }
 .wordmark b { color: var(--amarelo); }
 @media (prefers-reduced-motion: reduce) { .equalizer i, .connection i { animation: none; } .slide, .advert, .track span { transition: none; } }
+#qr svg { display: block; width: 196px; height: 196px; border-radius: 12px; background: white; }

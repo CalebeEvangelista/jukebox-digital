@@ -102,7 +102,7 @@ export function gerarQR(url) {
 }
 $("qr").replaceChildren(gerarQR(""));
 
-// Helpers locais só para a fonte demo: importar base.js aqui inicializaria o Firebase.
+// Helpers locais só para a fonte demo (a demo não conecta no servidor).
 const millisDemo = (t) => t?.toMillis ? t.toMillis() : Number(t) || 0;
 const tempoDemo = (estado, agora = Date.now()) => {
   if (!estado?.item) return 0;
@@ -157,36 +157,18 @@ function conectarStatus(nome, conectado) {
 
 async function fonteReal() {
   const base = await import("/js/base.js");
-  const { onSnapshot, doc, collection, query, where } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js");
   helpers = base;
-  // includeMetadataChanges detecta a volta do servidor mesmo sem mudança de conteúdo.
-  // Erros terminais recriam o listener; snapshots locais vazios não apagam o último estado.
-  const ouvir = (nome, ref, transformar) => (cb) => {
-    let cancelar = () => {};
-    let timer;
-    let encerrado = false;
-    let atraso = 2000;
-    conectarStatus(nome, false);
-    const iniciar = () => {
-      cancelar = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
-        conectarStatus(nome, !snap.metadata.fromCache);
-        atraso = 2000;
-        const vazio = typeof snap.exists === "function" ? !snap.exists() : snap.empty;
-        if (snap.metadata.fromCache && vazio) return;
-        cb(transformar(snap));
-      }, () => {
-        conectarStatus(nome, false);
-        if (!encerrado) timer = setTimeout(iniciar, atraso);
-        atraso = Math.min(atraso * 2, 30000);
-      });
-    };
-    iniciar();
-    return () => { encerrado = true; clearTimeout(timer); cancelar(); };
-  };
+  // Uma conexão em tempo real só (SSE); ela reconecta sozinha e avisa o selo de conexão.
+  base.ouvirConexao((ok) => conectarStatus("servidor", ok));
   return {
-    ouvirEstado: ouvir("estado", doc(base.db, "player", "estado"), (s) => s.exists() ? s.data() : null),
-    ouvirFila: ouvir("fila", query(collection(base.db, "fila"), where("status", "==", "na_fila")), (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }))),
-    ouvirConfig: ouvir("config", doc(base.db, "config", "geral"), (s) => ({ ...base.CONFIG_PADRAO, ...(s.exists() ? s.data() : {}) })),
+    ouvirEstado: (cb) => base.ouvirEstado(cb),
+    ouvirFila: (cb) => base.ouvirFila(cb),
+    ouvirConfig: (cb) => base.ouvirConfig((config) => {
+      // O QR leva para o endereço do app nesta rede (Configurações > endereço do app).
+      $("qr").innerHTML = base.qrSvg(base.urlDoApp(config));
+      $("qr").setAttribute("aria-label", `QR code para ${base.urlDoApp(config)}`);
+      cb(config);
+    }),
   };
 }
 

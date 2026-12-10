@@ -1,52 +1,93 @@
 // Base compartilhada do EsquentaRadio (cliente, ADM e TV). Não editar nas páginas.
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, connectFirestoreEmulator, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
-import { firebaseConfig } from "./firebase-config.js";
+// Fala com o servidor do Morpheus: chamadas em POST /api/call/<nome> (sessão por cookie)
+// e dados em tempo real por um único EventSource em /api/stream.
+import qrcode from "./vendor/qrcode.mjs";
 
-export const SDK = "https://www.gstatic.com/firebasejs/10.14.1";
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const fns = getFunctions(app, "southamerica-east1");
-
-const host = location.hostname;
-export const EMULADOR = host === "localhost" || host === "127.0.0.1" || new URLSearchParams(location.search).has("emu");
-if (EMULADOR) {
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-  connectFirestoreEmulator(db, host, 8080);
-  connectFunctionsEmulator(fns, host, 5001);
-}
-
-/** Chama uma Cloud Function callable. Lança Error com .message em português e .code. */
+/** Chama uma operação do servidor. Lança Error com .message em português e .code. */
 export async function call(nome, dados = {}) {
+  let r;
   try {
-    const r = await httpsCallable(fns, nome)(dados);
-    return r.data;
-  } catch (e) {
-    const err = new Error(e?.message || "Não deu certo agora. Tenta de novo.");
-    err.code = (e?.code || "").replace("functions/", "");
-    throw err;
+    r = await fetch(`/api/call/${encodeURIComponent(nome)}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(dados ?? {}) });
+  } catch {
+    throw Object.assign(new Error("Sem conexão com o servidor. Confira o Wi-Fi da loja."), { code: "unavailable" });
   }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.erro) throw Object.assign(new Error(j.erro?.message || "Não deu certo agora. Tenta de novo."), { code: j.erro?.code || "internal" });
+  return j.resultado;
 }
+
+// ---- tempo real ----
+const escutas = new Map(); // chave -> { nome, params, cb, err }
+const conexao = new Set();
+let fonteSSE = null, sid = null, contador = 0, online = false;
+function avisarConexao(v) { online = v; conexao.forEach((cb) => { try { cb(v); } catch { /* escuta da tela */ } }); }
+async function postar(caminho, corpo) {
+  const r = await fetch(caminho, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(corpo) });
+  if (r.status === 410) { sid = null; fonteSSE?.close(); fonteSSE = null; conectar(); }
+}
+function assinar(chave, e) { if (sid) postar("/api/sub", { sid, chave, nome: e.nome, params: e.params }).catch(() => {}); }
+function conectar() {
+  if (fonteSSE) return;
+  fonteSSE = new EventSource("/api/stream");
+  fonteSSE.addEventListener("ola", (ev) => {
+    sid = JSON.parse(ev.data).sid;
+    avisarConexao(true);
+    for (const [chave, e] of escutas) assinar(chave, e);
+  });
+  fonteSSE.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    const e = escutas.get(m.chave);
+    if (!e) return;
+    if (m.erro) e.err?.(Object.assign(new Error(m.erro.message), { code: m.erro.code }));
+    else e.cb(m.valor);
+  };
+  // O EventSource reconecta sozinho; ao voltar, o "ola" reassina tudo.
+  fonteSSE.onerror = () => { sid = null; avisarConexao(false); };
+}
+/** Escuta um dado do servidor (nomes em servidor/src/escutas.js). Retorna a função de cancelar. */
+export function ouvir(nome, params, cb, err) {
+  const chave = `e${++contador}`;
+  const e = { nome, params: params || {}, cb, err };
+  escutas.set(chave, e);
+  conectar();
+  assinar(chave, e);
+  return () => { escutas.delete(chave); if (sid) postar("/api/unsub", { sid, chave }).catch(() => {}); };
+}
+/** Avisa quando a conexão em tempo real cai ou volta (true/false). */
+export function ouvirConexao(cb) { conexao.add(cb); if (fonteSSE) cb(online); return () => conexao.delete(cb); }
+
+// ---- conta ----
+/** Quem está logado neste aparelho: { uid, admin, cliente, adminNome, email, haAdmins, whatsappLigado }. */
+export const eu = () => call("eu");
+export async function sair() { await call("sair"); }
+
+/** QR code em SVG (texto qualquer: link do app ou Pix copia e cola). */
+export function qrSvg(texto, { cor = "#121110", fundo = "#FFFFFF", margem = 2 } = {}) {
+  const q = qrcode(0, "M");
+  q.addData(String(texto || " "));
+  q.make();
+  const n = q.getModuleCount(), t = n + margem * 2;
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + margem} ${y + margem}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${t}" height="${t}" fill="${fundo}"/><path d="${d}" fill="${cor}"/></svg>`;
+}
+/** Endereço que o cliente abre no celular (config.urlApp ou o próprio servidor). */
+export const urlDoApp = (config) => (config?.urlApp || location.origin).replace(/\/+$/, "") + "/";
 
 export const CONFIG_PADRAO = {
   minutosEntreGratis: 5, maxGratisNaFilaPorPessoa: 0, maxPagasSeguidas: 3, duracaoMaxSeg: 480,
   janelaRepeticaoMin: 60, filaMax: 30, bonusCadastro: 10, palavrasBloqueadas: [],
   pacotesPix: [5, 10, 20, 50], pixHabilitado: false, playlistAtiva: "auto_semana",
   urlApp: "", nomeCasa: "Esquenta do Povo", volumeMax: 100,
+  pixChave: "", pixNome: "ESQUENTA DO POVO", pixCidade: "CAMPINA GRANDE", pixMaximo: 200,
 };
 
 /** Escuta config/geral já mesclada com os padrões. Retorna a função de cancelar. */
-export function ouvirConfig(cb) {
-  return onSnapshot(doc(db, "config", "geral"), (s) => cb({ ...CONFIG_PADRAO, ...(s.exists() ? s.data() : {}) }),
-    () => cb({ ...CONFIG_PADRAO }));
-}
+export function ouvirConfig(cb, err) { return ouvir("config", {}, (v) => cb({ ...CONFIG_PADRAO, ...(v || {}) }), err); }
 /** Escuta player/estado. */
-export function ouvirEstado(cb) {
-  return onSnapshot(doc(db, "player", "estado"), (s) => cb(s.exists() ? s.data() : null));
-}
+export function ouvirEstado(cb, err) { return ouvir("estado", {}, cb, err); }
+/** Fila na ordem do servidor (prioridade desc, ordem asc). */
+export function ouvirFila(cb, err) { return ouvir("fila", {}, cb, err); }
 
 /** Metadados de cada tipo de pedido (texto e classe do selo em marca.css). */
 export const TIPOS = {
