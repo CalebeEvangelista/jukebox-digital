@@ -1,5 +1,5 @@
-/* O demo nunca importa base.js: aquele módulo inicializa o Firebase ao ser importado.
- * A interface só conversa com fonte; o adaptador real usa os helpers oficiais de base.js. */
+/* Tela do cliente (celular). A interface só conversa com `fonte`: no modo real ela usa base.js
+ * (servidor da loja); no demo (?demo=1) usa dados fictícios em memória, sem servidor. */
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const $ = (id) => document.getElementById(id);
 const app = $('app');
@@ -24,12 +24,15 @@ let fonte;
 const estado = {
   user: null, perfil: null, config: {}, player: null, fila: [], semana: [], extrato: [],
   aba: 'inicio', tela: '', carregando: {}, erros: {}, resultados: [], origem: '', buscaId: 0,
-  escolhido: null, tipo: '', pedindo: false, pagamento: null, pacote: null, recarregando: false,
+  escolhido: null, tipo: '', pedindo: false, pagamento: null, valor: null, valorLivre: '', recarregando: false,
+  entrada: 'entrar', sessao: {}, pagamentos: [], semServidor: false, sigValidacao: '', reenviando: false, erroValidacao: '', infoValidacao: '',
 };
 let cancelarUsuario = [];
 let cancelarPublico = [];
 let cancelarPagamento = null;
 let ultimosStatus = new Map();
+const statusPag = new Map();
+let qr = (texto) => `<span class="mudo">${esc(texto)}</span>`;
 let minhasProntas = false;
 let perfilLido = false;
 let acessoRegistrado = false;
@@ -43,28 +46,19 @@ function avisar(mensagem, tipo = 'info') {
   setTimeout(() => t.remove(), 6500);
 }
 function erroTexto(e) {
-  const mensagens = {
-    'auth/popup-closed-by-user': 'A janela de login foi fechada. Toque em Entrar com Google para tentar novamente.',
-    'auth/cancelled-popup-request': 'Há outra janela de login aberta. Conclua o login por ela.',
-    'auth/unauthorized-domain': 'O login ainda não está liberado neste endereço. Avise a equipe do Esquenta.',
-    'auth/network-request-failed': 'Não conseguimos conectar ao Google. Confira sua internet e tente novamente.',
-    'auth/operation-not-allowed': 'O login com Google ainda não está disponível. Avise a equipe do Esquenta.',
-    'auth/invalid-api-key': 'O EsquentaRadio ainda está sendo configurado. Tente novamente mais tarde.',
-    'permission-denied': 'Não foi possível acessar estes dados. Entre novamente ou fale com o balcão.',
-    'failed-precondition': 'Estes dados ainda não estão disponíveis. Tente novamente em instantes.',
-    'unavailable': 'A conexão com o Esquenta está indisponível. Tente novamente.',
-  };
-  // Erros das callables já vêm em português; preserve sua explicação de negócio.
-  if (mensagens[e?.code] && (e?.name === 'FirebaseError' || e.code.startsWith('auth/'))) return mensagens[e.code];
-  if (e?.code?.startsWith('auth/')) return 'Não foi possível entrar com Google. Tente novamente ou fale com o balcão.';
-  if (e instanceof TypeError) return 'Não foi possível conectar. Confira sua internet e tente novamente.';
+  // Os erros do servidor já vêm em português (base.js); só tratamos o que sobra.
+  if (e instanceof TypeError) return 'Não foi possível conectar. Confira o Wi-Fi da loja e tente novamente.';
   return e?.message || 'Não foi possível carregar. Tente novamente.';
 }
 function online() {
-  if (!navigator.onLine && !DEMO) { avisar('Você está offline. Reconecte para continuar.', 'aviso'); return false; }
+  if (!navigator.onLine && !DEMO) { avisar('Você está sem internet. Reconecte para continuar.', 'aviso'); return false; }
   return true;
 }
-function atualizarConexao() { $('conexao').hidden = navigator.onLine || DEMO; }
+function atualizarConexao() {
+  const semRede = !navigator.onLine && !DEMO; const falha = estado.semServidor && !DEMO;
+  $('conexao').hidden = !(semRede || falha);
+  $('conexao').textContent = semRede ? 'Você está sem internet. Reconecte para pedir ou recarregar.' : 'Sem conexão com o servidor da loja. Confira o Wi-Fi; os dados voltam sozinhos.';
+}
 addEventListener('online', atualizarConexao);
 addEventListener('offline', atualizarConexao);
 atualizarConexao();
@@ -102,13 +96,19 @@ function render() {
     app.innerHTML = `${logo()}${mensagemLocal('perfil', 'Carregando seu perfil…')}`;
     return;
   }
-  if (!estado.perfil?.perfilCompleto) { renderCadastro(); return; }
+  if (!estado.perfil) {
+    if (estado.tela === 'sem-perfil') return;
+    estado.tela = 'sem-perfil';
+    app.innerHTML = `<header class="cabecalho">${logo()}</header><main><h1>Cadastro não encontrado</h1><p class="mudo">Não achamos os dados desta conta. Saia e entre de novo, ou fale com o balcão.</p><button class="btn btn-primario largura-total" data-action="sair">Sair</button></main>`;
+    return;
+  }
   if (estado.tela !== 'principal') {
     estado.tela = 'principal';
     app.innerHTML = `<header class="cabecalho">${logo()}<div class="carteira"><span class="moeda" aria-hidden="true">◉</span><span><b id="saldo-header">0</b> créditos</span><button class="recarregar" data-aba="creditos">Recarregar</button></div></header><main id="conteudo"></main><nav class="navegacao" aria-label="Navegação principal">${['inicio', 'creditos', 'perfil'].map((x) => `<button data-aba="${x}" aria-current="${estado.aba === x ? 'page' : 'false'}">${icon(x)}${{ inicio: 'Início', creditos: 'Créditos', perfil: 'Perfil' }[x]}</button>`).join('')}</nav>`;
     renderAba();
   }
   $('saldo-header').textContent = estado.perfil.creditos || 0;
+  renderValidacao();
   if (estado.aba === 'inicio') { renderPlayer(); renderGratis(); renderFila(); }
   if (estado.aba === 'creditos') renderCreditos();
   if (estado.aba === 'perfil') renderPerfil();
@@ -118,18 +118,27 @@ function render() {
 function renderBoasVindas() {
   if (estado.tela === 'boas-vindas') return;
   estado.tela = 'boas-vindas';
-  app.innerHTML = `<main class="boas-vindas"><img class="logo-oficial" src="/assets/logo-principal-noite.svg" alt="Esquenta do Povo"><div class="logo" style="justify-content:center"><b>Esquenta</b>Radio</div><h1>Sua música.<br>Sua noite.</h1><p class="introducao">A trilha do Esquenta é feita por você. Escolha, peça e acompanhe ao vivo.</p><h2>Como funciona</h2><div class="como-funciona">${[
+  app.innerHTML = `<main class="boas-vindas"><img class="logo-oficial" src="/assets/logo-principal-noite.svg" alt="Esquenta do Povo"><div class="logo" style="justify-content:center"><b>Esquenta</b>Radio</div><h1>Sua música.<br>Sua noite.</h1><p class="introducao">A trilha do Esquenta é feita por você. Escolha, peça e acompanhe ao vivo.</p>${formsEntrada()}<h2>Como funciona</h2><div class="como-funciona">${[
     ['♫', 'Grátis · 0 crédito', 'Vai para o fim da fila. Um pedido a cada intervalo liberado.'],
     ['↑', 'Topo · 1 crédito', 'Passa na frente das grátis, depois dos outros Topo.'],
     ['🛡️', 'Tocar agora · 3 créditos', 'Corta se a atual não estiver protegida. Só Derrubar corta a sua.'],
     ['⚔️', 'Derrubar · 5 créditos', 'Corta até uma de 3. Se a atual for de 5, espera na fila.'],
-  ].map(([i, t, d]) => `<div class="como-item"><span class="tipo-icone" aria-hidden="true">${i}</span><div><strong>${t}</strong><p>${d}</p></div></div>`).join('')}</div><p class="aviso-corte">Músicas cortadas saem da fila · sem reembolso. A proteção contra pedidos pagos seguidos também pode fazer um pedido esperar.</p><button id="google-login" class="btn btn-primario largura-total" data-action="login">Entrar com Google</button><p id="login-erro" class="erro-local" role="alert"></p><p class="rodape-privacidade">Ao entrar, conheça nossa <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</p></main>`;
+  ].map(([i, t, d]) => `<div class="como-item"><span class="tipo-icone" aria-hidden="true">${i}</span><div><strong>${t}</strong><p>${d}</p></div></div>`).join('')}</div><p class="aviso-corte">Músicas cortadas saem da fila · sem reembolso. A proteção contra pedidos pagos seguidos também pode fazer um pedido esperar.</p><p class="rodape-privacidade">Conheça nossa <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</p></main>`;
 }
-function renderCadastro() {
-  if (estado.tela === 'cadastro') return;
-  estado.tela = 'cadastro';
-  const p = estado.perfil || {};
-  app.innerHTML = `<header class="cabecalho">${logo()}<button class="btn btn-fantasma" data-action="sair">Sair</button></header><main><h1>Quase lá!</h1><p class="mudo">Escolha como você aparece na fila e complete seus dados para começar.</p><form id="form-perfil" class="form-perfil"><label>Apelido<input class="campo" name="apelido" value="${esc(p.apelido || '')}" required minlength="2" maxlength="20" autocomplete="nickname" placeholder="Como quer aparecer na fila?"></label><label>WhatsApp<input class="campo" name="whatsapp" value="${esc(mascararWhatsApp(p.whatsapp || ''))}" required type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" pattern="[(][0-9]{2}[)] [0-9]{4,5}-[0-9]{4}" placeholder="(83) 99999-8888"></label><label>Data de nascimento<input class="campo" type="date" name="nascimento" value="${esc(p.nascimento || '')}" max="${new Date().toLocaleDateString('en-CA')}" required autocomplete="bday"></label><label class="consentimento"><input type="checkbox" name="marketing"><span>Aceito receber promoções do Esquenta por WhatsApp/e-mail<br><a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a></span></label><p id="perfil-erro" class="erro-local" role="alert"></p><button class="btn btn-primario largura-total" type="submit">Concluir cadastro</button></form></main>`;
+// Entrar e Criar conta ficam no mesmo HTML (um escondido), assim o que a pessoa digitou não some ao trocar de aba.
+function formsEntrada() {
+  const hoje = new Date().toLocaleDateString('en-CA'); const criar = estado.entrada === 'criar';
+  return `<div class="abas-entrada" role="tablist" aria-label="Acesso"><button type="button" role="tab" id="aba-entrar" data-entrada="entrar" aria-selected="${!criar}" aria-controls="form-entrar">Entrar</button><button type="button" role="tab" id="aba-criar" data-entrada="criar" aria-selected="${criar}" aria-controls="form-criar">Criar conta</button></div>
+<form id="form-entrar" class="form-perfil" role="tabpanel" aria-labelledby="aba-entrar" ${criar ? 'hidden' : ''} novalidate><label>E-mail<input class="campo" name="email" type="email" required autocomplete="email" inputmode="email" maxlength="120" placeholder="voce@email.com"></label><label>Senha<input class="campo" name="senha" type="password" required autocomplete="current-password" maxlength="100"></label><p class="erro-local" data-erro role="alert"></p><button class="btn btn-primario largura-total" type="submit">Entrar</button><p class="mudo ajuda-senha"><b>Esqueceu a senha?</b> Peça ao balcão uma senha nova. É só falar seu apelido ou WhatsApp.</p></form>
+<form id="form-criar" class="form-perfil" role="tabpanel" aria-labelledby="aba-criar" ${criar ? '' : 'hidden'} novalidate><label>Apelido<input class="campo" name="apelido" required minlength="2" maxlength="20" autocomplete="nickname" placeholder="2 a 20 letras · aparece na fila"></label><label>E-mail<input class="campo" name="email" type="email" required autocomplete="email" inputmode="email" maxlength="120" placeholder="voce@email.com"></label><label>Senha<input class="campo" name="senha" type="password" required minlength="6" maxlength="100" autocomplete="new-password" placeholder="mínimo 6 caracteres"></label><label>WhatsApp com DDD<input class="campo" name="whatsapp" required type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="(83) 99999-8888"></label><label>Data de nascimento <small class="mudo">(opcional)</small><input class="campo" type="date" name="nascimento" max="${hoje}" autocomplete="bday"></label><label class="consentimento"><input type="checkbox" name="marketing"><span>Aceito receber promoções do Esquenta por WhatsApp<br><a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a></span></label><p class="erro-local" data-erro role="alert"></p><button class="btn btn-primario largura-total" type="submit">Criar conta e ganhar bônus</button><p class="mudo ajuda-senha">Confirme seu WhatsApp para liberar os créditos de boas-vindas.</p></form>`;
+}
+function trocarEntrada(qual) {
+  estado.entrada = qual;
+  for (const [id, nome] of [['entrar', 'entrar'], ['criar', 'criar']]) {
+    const aba = $(`aba-${id}`), form = $(`form-${id}`);
+    if (aba) aba.setAttribute('aria-selected', String(nome === qual));
+    if (form) form.hidden = nome !== qual;
+  }
 }
 function mascararWhatsApp(valor) {
   const n = String(valor).replace(/\D/g, '').slice(0, 11);
@@ -140,15 +149,16 @@ function mascararWhatsApp(valor) {
 function renderAba() {
   const c = $('conteudo');
   if (estado.aba === 'inicio') {
-    c.innerHTML = '<section id="tocando" aria-label="Tocando agora"></section><div id="gratis-faixa" class="gratis-faixa"></div><form id="form-busca" class="busca" role="search">' + icon('busca') + '<label class="sr-only" for="termo-busca">Buscar música ou colar link do YouTube</label><input id="termo-busca" name="termo" type="search" required maxlength="300" placeholder="Buscar música ou colar link do YouTube" autocomplete="off"><button id="buscar-botao" type="submit" aria-label="Buscar música">→</button></form><div class="atalhos" aria-label="Descobrir músicas"><button data-action="favoritas" aria-pressed="false">♡ Suas favoritas</button><button data-action="semana" aria-pressed="false">↗ Mais tocadas da semana</button></div><section id="resultados" aria-label="Resultados da busca" aria-live="polite"></section><section aria-label="Fila ao vivo"><div id="fila-cabecalho" class="secao-cabecalho"></div><div id="fila" class="lista"></div></section>';
+    c.innerHTML = '<div id="validacao"></div><section id="tocando" aria-label="Tocando agora"></section><div id="gratis-faixa" class="gratis-faixa"></div><form id="form-busca" class="busca" role="search">' + icon('busca') + '<label class="sr-only" for="termo-busca">Buscar música ou colar link do YouTube</label><input id="termo-busca" name="termo" type="search" required maxlength="300" placeholder="Buscar música ou colar link do YouTube" autocomplete="off"><button id="buscar-botao" type="submit" aria-label="Buscar música">→</button></form><div class="atalhos" aria-label="Descobrir músicas"><button data-action="favoritas" aria-pressed="false">♡ Suas favoritas</button><button data-action="semana" aria-pressed="false">↗ Mais tocadas da semana</button></div><section id="resultados" aria-label="Resultados da busca" aria-live="polite"></section><section aria-label="Fila ao vivo"><div id="fila-cabecalho" class="secao-cabecalho"></div><div id="fila" class="lista"></div></section>';
     renderResultados(); renderPlayer(); renderGratis(); renderFila();
   } else if (estado.aba === 'creditos') {
-    c.innerHTML = '<h1>Seus créditos</h1><section id="creditos-conteudo"></section>';
+    c.innerHTML = '<h1>Seus créditos</h1><div id="validacao"></div><section id="creditos-conteudo"></section>';
     renderCreditos();
   } else {
-    c.innerHTML = '<h1>Seu perfil</h1><section id="perfil-conteudo"></section>';
+    c.innerHTML = '<h1>Seu perfil</h1><div id="validacao"></div><section id="perfil-conteudo"></section>';
     renderPerfil();
   }
+  estado.sigValidacao = ''; renderValidacao();
   document.querySelectorAll('.navegacao [data-aba]').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === estado.aba ? 'page' : 'false'));
 }
 function mudarAba(aba) { if (estado.tela !== 'principal') return; estado.aba = aba; renderAba(); scrollTo({ top: 0, behavior: 'instant' }); }
@@ -243,19 +253,52 @@ function renderOpcoes() {
   if (focoTipo) dialog.querySelector(`[data-tipo="${focoTipo}"]:not(:disabled)`)?.focus({ preventScroll: true });
 }
 
-const motivosTransacao = { bonus_cadastro: 'Bônus de cadastro', topo: 'Topo da fila', agora: 'Tocar agora', derrubar: 'Derrubar', reembolso: 'Reembolso', ajuste_adm: 'Ajuste do balcão', compra_pix: 'Recarga Pix' };
+const motivosTransacao = { bonus_cadastro: 'Bônus de cadastro', topo: 'Topo da fila', agora: 'Tocar agora', derrubar: 'Derrubar', reembolso: 'Reembolso', ajuste_adm: 'Ajuste do balcão', compra_pix: 'Recarga Pix', compra_dinheiro: 'Compra no caixa' };
 function renderCreditos() {
   if (!$('creditos-conteudo')) return;
   const saldo = estado.perfil.creditos || 0; const config = estado.config; const pagamento = estado.pagamento;
-  $('creditos-conteudo').innerHTML = `<div class="saldo-card"><p>Seu saldo disponível</p><div class="saldo-valor">${saldo} <small>créditos</small></div><p>1 crédito = R$ 1,00</p></div><h2>Recarregar por Pix</h2>${estado.erros.config ? `<p class="erro-local">${esc(estado.erros.config)}</p>` : ''}<div class="pacotes" aria-label="Pacotes de créditos">${(config.pacotesPix || []).map((n) => `<button class="pacote ${estado.pacote === n ? 'selecionado' : ''}" data-pacote="${n}" ${!config.pixHabilitado || estado.recarregando ? 'disabled' : ''} aria-pressed="${estado.pacote === n}"><span class="valor-pacote">${n}</span><small>créditos</small><b>${reais(n)}</b></button>`).join('')}</div>${!config.pixHabilitado ? '<p class="estado">Recarga por Pix em breve</p>' : `<button id="gerar-pix" class="btn btn-primario largura-total" data-action="recarga" ${!estado.pacote || estado.recarregando || pagamento?.status === 'pendente' ? 'disabled' : ''}>${estado.recarregando ? 'Gerando Pix…' : 'Gerar Pix'}</button>`}<p id="recarga-erro" class="erro-local" role="alert">${esc(estado.erros.recarga || '')}</p>${pagamento ? renderPagamento(pagamento) : ''}<div class="secao-cabecalho"><h3>Extrato</h3><span class="mudo" style="font-size:11px">últimos 20 movimentos</span></div><div class="lista">${estado.carregando.extrato || estado.erros.extrato || !estado.extrato.length ? mensagemLocal('extrato', 'Suas movimentações aparecem aqui.') : estado.extrato.map((x) => {
+  const foco = $('creditos-conteudo').contains(document.activeElement) ? document.activeElement.id : '';
+  $('creditos-conteudo').innerHTML = `<div class="saldo-card"><p>Seu saldo disponível</p><div class="saldo-valor">${saldo} <small>créditos</small></div><p>1 crédito = R$ 1,00</p></div>${estado.erros.config ? `<p class="erro-local">${esc(estado.erros.config)}</p>` : ''}${blocoRecarga(config, pagamento)}<div class="secao-cabecalho"><h3>Extrato</h3><span class="mudo" style="font-size:11px">últimos 20 movimentos</span></div><div class="lista">${estado.carregando.extrato || estado.erros.extrato || !estado.extrato.length ? mensagemLocal('extrato', 'Suas movimentações aparecem aqui.') : estado.extrato.map((x) => {
     const data = millis(x.criadoEm); const hora = data ? new Date(data).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Agora';
     return `<article class="transacao"><span class="transacao-icone" aria-hidden="true">${x.delta >= 0 ? '+' : '−'}</span><div class="transacao-texto"><strong>${esc(motivosTransacao[x.motivo] || 'Movimentação')}</strong><time>${esc(hora)}</time></div><div class="transacao-valores"><div class="valor-transacao ${x.delta < 0 ? 'negativo' : ''}">${x.delta >= 0 ? '+' : '−'}${Math.abs(x.delta)}</div><small>saldo ${esc(x.saldoDepois)}</small></div></article>`;
   }).join('')}</div>`;
+  if (foco) $(foco)?.focus({ preventScroll: true });
   atualizarExpiracao();
 }
+const caixaAviso = '<section class="cartao caixa-aviso" aria-label="Comprar no caixa"><strong>Compre créditos no caixa</strong><p>Dinheiro, cartão ou Pix direto no balcão. Fale seu apelido e os créditos entram na hora.</p></section>';
+function valorEscolhido() {
+  return estado.valorLivre !== '' ? Number(estado.valorLivre) : estado.valor;
+}
+function valorValido(v) { return Number.isInteger(v) && v >= 1 && v <= (Number(estado.config.pixMaximo) || 200); }
+function blocoRecarga(config, pagamento) {
+  if (!config.pixHabilitado && !pagamento) return `<h2>Recarregar</h2>${caixaAviso}${pendentesLista()}`;
+  if (pagamento) return `<h2>Recarregar por Pix</h2>${renderPagamento(pagamento)}${caixaAviso}`;
+  const max = Number(config.pixMaximo) || 200; const v = valorEscolhido();
+  return `<h2>Recarregar por Pix</h2><p class="mudo" style="margin-top:-6px">1 crédito = R$ 1,00 · escolha o valor, gere o Pix e mostre no caixa.</p><div class="pacotes" aria-label="Valores de recarga">${(config.pacotesPix || []).map((n) => `<button class="pacote ${v === n && estado.valorLivre === '' ? 'selecionado' : ''}" data-pacote="${n}" ${estado.recarregando ? 'disabled' : ''} aria-pressed="${v === n && estado.valorLivre === ''}"><span class="valor-pacote">${n}</span><small>créditos</small><b>${reais(n)}</b></button>`).join('')}</div><label class="valor-livre">Outro valor (1 a ${max})<input class="campo" id="valor-livre" name="valor-livre" type="number" inputmode="numeric" min="1" max="${max}" step="1" placeholder="Ex.: 15" value="${esc(estado.valorLivre)}" ${estado.recarregando ? 'disabled' : ''}></label><button id="gerar-pix" class="btn btn-primario largura-total" data-action="recarga" ${!valorValido(v) || estado.recarregando ? 'disabled' : ''}>${estado.recarregando ? 'Gerando Pix…' : valorValido(v) ? `Gerar Pix · ${reais(v)}` : 'Escolha um valor'}</button><p id="recarga-erro" class="erro-local" role="alert">${esc(estado.erros.recarga || '')}</p>${pendentesLista()}${caixaAviso}`;
+}
+function pendentesLista() {
+  const lista = estado.pagamentos.filter((p) => p.status === 'pendente' && millis(p.expiraEm) > Date.now() && p.id !== estado.pagamento?.id);
+  if (!lista.length) return '';
+  return `<div class="secao-cabecalho"><h3>Pix esperando o caixa</h3></div><div class="lista">${lista.map((p) => `<div class="pix-pendente"><span><b>${reais(p.valor)}</b> · ${esc(p.creditos)} créditos<small class="mudo" style="display:block">vence às ${esc(new Date(millis(p.expiraEm)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</small></span><button class="btn" data-abrir-pix="${esc(p.id)}">Abrir QR</button></div>`).join('')}</div>`;
+}
 function renderPagamento(p) {
-  const pendente = p.status === 'pendente'; const status = { pago: 'Pagamento confirmado! Os créditos foram adicionados.', expirado: 'Este Pix expirou. Gere um novo código.', erro: 'Não foi possível concluir este Pix. Gere outro código.', pendente: 'Aguardando pagamento · o saldo atualiza sozinho' }[p.status] || 'Conferindo pagamento…';
-  return `<section class="cartao recarga" aria-label="Pagamento Pix"><div class="linha-entre"><h3>${p.status === 'pago' ? 'Pix confirmado' : 'Seu Pix'}</h3><span id="pix-expira" class="mudo" style="font-size:11px"></span></div>${pendente ? `<div class="pix-corpo">${DEMO ? '<div class="qr-pix pix-demo">PIX DEMO<br>sem cobrança</div>' : p.qrCodeBase64 && /^[A-Za-z0-9+/=\s]+$/.test(p.qrCodeBase64) ? `<img class="qr-pix" src="data:image/png;base64,${p.qrCodeBase64.replace(/\s/g, '')}" alt="QR code para pagar a recarga por Pix">` : '<p class="mudo">Use o código Pix abaixo.</p>'}<div class="pix-dados"><p>VOCÊ RECEBE<b>${p.creditos} créditos</b></p><p>VALOR<b>${reais(p.valor || p.creditos)}</b></p><p>${DEMO ? 'DADOS FICTÍCIOS' : 'PAGAMENTO POR PIX'}</p></div></div><button class="btn btn-primario largura-total" data-action="copiar-pix">Copiar código Pix</button><textarea class="campo codigo-pix" id="codigo-pix" aria-label="Código Pix copia e cola" readonly rows="2">${esc(p.qrCode || '')}</textarea>${DEMO ? '<button class="btn largura-total" style="margin-top:10px" data-action="simular-pix">Simular pagamento no demo</button>' : ''}` : ''}<p class="pix-status" role="status">${status}</p>${estado.erros.pagamento ? `<p class="erro-local" role="alert">${esc(estado.erros.pagamento)}</p>` : ''}</section>`;
+  const pendente = p.status === 'pendente';
+  const status = { pago: 'Pagamento confirmado! Os créditos entraram no seu saldo.', expirado: 'Este Pix venceu. Se você já pagou, mostre o comprovante no caixa. Senão, gere um novo.', cancelado: 'Este Pix foi cancelado. Gere um novo se ainda quiser recarregar.', pendente: 'Aguardando o caixa confirmar · seu saldo atualiza sozinho' }[p.status] || 'Conferindo pagamento…';
+  const titulo = { pago: 'Créditos recebidos', expirado: 'Pix vencido', cancelado: 'Pix cancelado' }[p.status] || 'Seu Pix';
+  const fim = pendente ? '' : `<button class="btn ${p.status === 'pago' ? 'btn-primario' : ''} largura-total" style="margin-top:12px" data-action="fechar-pagamento">${p.status === 'pago' ? 'Ok' : 'Escolher outro valor'}</button>`;
+  return `<section class="cartao recarga" aria-label="Pagamento Pix"><div class="linha-entre"><h3>${titulo}</h3><span id="pix-expira" class="mudo" style="font-size:11px"></span></div>${pendente ? `<div class="pix-corpo"><div class="qr-pix" role="img" aria-label="QR code do Pix para pagar ${esc(reais(p.valor || p.creditos))}">${qr(p.qrCode)}</div><div class="pix-dados"><p>VALOR<b>${reais(p.valor || p.creditos)}</b></p><p>VOCÊ RECEBE<b>${esc(p.creditos)} créditos</b></p>${DEMO ? '<p>DADOS FICTÍCIOS</p>' : ''}</div></div><ol class="pix-passos"><li>Pague pelo app do seu banco (QR ou código).</li><li>Mostre esta tela no caixa.</li><li>Os créditos entram quando o caixa confirmar.</li></ol><button class="btn btn-primario largura-total" data-action="copiar-pix">Copiar código Pix</button><textarea class="campo codigo-pix" id="codigo-pix" aria-label="Código Pix copia e cola" readonly rows="3">${esc(p.qrCode || '')}</textarea>${DEMO ? '<button class="btn largura-total" style="margin-top:10px" data-action="simular-pix">Simular confirmação do caixa (demo)</button>' : ''}<button class="btn btn-fantasma largura-total" style="margin-top:8px" data-action="fechar-pagamento">Voltar (o Pix continua valendo)</button>` : ''}<p class="pix-status" role="status">${status}</p>${estado.erros.pagamento ? `<p class="erro-local" role="alert">${esc(estado.erros.pagamento)}</p>` : ''}${fim}</section>`;
+}
+// Cartão "Confirme seu WhatsApp": só é refeito quando algo muda, para não apagar o código que a pessoa está digitando.
+function renderValidacao() {
+  const c = $('validacao'); const p = estado.perfil; if (!c || !p) return;
+  const mostrar = p.whatsappVerificado === false && Number(p.bonusPendente) > 0;
+  const zapLigado = estado.sessao?.whatsappLigado;
+  const sig = [mostrar, p.bonusPendente, zapLigado, estado.reenviando, estado.erroValidacao, estado.infoValidacao, estado.aba].join('|');
+  if (sig === estado.sigValidacao) return;
+  estado.sigValidacao = sig;
+  if (!mostrar) { c.innerHTML = ''; return; }
+  const digitado = $('codigo-zap')?.value || '';
+  c.innerHTML = `<section class="cartao destaque-validar" aria-label="Confirmar WhatsApp"><h2>Confirme seu WhatsApp e ganhe ${esc(p.bonusPendente)} créditos</h2><p class="mudo">${zapLigado === false ? 'O envio automático do código está desligado. Peça ao balcão para validar o seu WhatsApp.' : `Enviamos um código de 6 números para o WhatsApp ${esc(mascararWhatsApp(p.whatsapp || ''))}.`}</p><form id="form-validar" class="form-validar" novalidate><input class="campo codigo-zap" id="codigo-zap" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-label="Código de 6 dígitos" value="${esc(digitado)}"><button class="btn btn-primario" type="submit">Confirmar</button></form>${estado.erroValidacao ? `<p class="erro-local" role="alert">${esc(estado.erroValidacao)}</p>` : ''}${estado.infoValidacao ? `<p class="ok-local" role="status">${esc(estado.infoValidacao)}</p>` : ''}<button class="btn btn-fantasma largura-total" data-action="reenviar-codigo" ${estado.reenviando ? 'disabled' : ''}>${estado.reenviando ? 'Enviando…' : 'Reenviar código'}</button><p class="mudo" style="font-size:12px;margin:8px 0 0">Pode pedir música grátis mesmo sem confirmar. O bônus só entra depois.${DEMO ? ' <b>Demo: o código é 123456.</b>' : ''}</p></section>`;
 }
 function atualizarExpiracao() {
   const p = estado.pagamento; if (!p || p.status !== 'pendente') return;
@@ -266,7 +309,7 @@ function atualizarExpiracao() {
 function renderPerfil() {
   if (!$('perfil-conteudo')) return;
   const p = estado.perfil;
-  $('perfil-conteudo').innerHTML = `<div class="cartao perfil-card"><div class="avatar" aria-hidden="true">${esc((p.apelido || 'C').slice(0, 1).toUpperCase())}</div><h2>@${esc(p.apelido)}</h2><p>${esc(p.email || estado.user.email || '')}</p><p>${p.consentimentoMarketing?.aceito ? 'Você aceitou receber promoções.' : 'Você não está inscrito nas promoções.'} Para alterar essa escolha, fale com o balcão.</p>${p.bloqueado ? '<p class="erro-local">Seu acesso a pedidos está bloqueado. Fale com o balcão.</p>' : ''}<a href="/privacidade" target="_blank" rel="noopener">Privacidade e exclusão de dados</a><button class="btn btn-fantasma largura-total" style="margin-top:24px" data-action="sair">Sair da conta</button></div>`;
+  $('perfil-conteudo').innerHTML = `<div class="cartao perfil-card"><div class="avatar" aria-hidden="true">${esc((p.apelido || 'C').slice(0, 1).toUpperCase())}</div><h2>@${esc(p.apelido)}</h2><p>${esc(p.email || estado.sessao?.email || '')}${p.whatsapp ? `<br>WhatsApp ${esc(mascararWhatsApp(p.whatsapp))} · ${p.whatsappVerificado ? 'confirmado ✓' : 'ainda não confirmado'}` : ''}</p><p>${p.consentimentoMarketing?.aceito ? 'Você aceitou receber promoções.' : 'Você não está inscrito nas promoções.'} Para alterar essa escolha, fale com o balcão.</p>${p.bloqueado ? '<p class="erro-local">Seu acesso a pedidos está bloqueado. Fale com o balcão.</p>' : ''}<a href="/privacidade" target="_blank" rel="noopener">Privacidade e exclusão de dados</a><button class="btn btn-fantasma largura-total" style="margin-top:24px" data-action="sair">Sair da conta</button></div>`;
 }
 
 async function fazerBusca(form) {
@@ -288,15 +331,52 @@ async function fazerBusca(form) {
     if (id === estado.buscaId) { estado.carregando.busca = false; if ($('buscar-botao')) $('buscar-botao').disabled = false; renderResultados(); }
   }
 }
-async function salvarPerfil(form) {
+// Guarda um recado para depois do reload (entrar/cadastrar/sair recarregam a página).
+const lembrar = (chave, valor) => { try { sessionStorage.setItem(chave, valor); } catch { /* sem armazenamento: só perde o recado */ } };
+const recuperar = (chave) => { try { const v = sessionStorage.getItem(chave); sessionStorage.removeItem(chave); return v; } catch { return null; } };
+// No servidor real a página recarrega (cookie novo); no demo só refazemos a sessão em memória.
+function recarregarPagina() { if (DEMO) iniciarSessao(); else location.reload(); }
+async function enviarEntrada(form) {
   if (!online() || !form.reportValidity()) return;
-  const dados = new FormData(form); const botao = form.querySelector('button[type=submit]');
-  botao.disabled = true; botao.textContent = 'Salvando…'; $('perfil-erro').textContent = '';
+  const criar = form.id === 'form-criar'; const dados = new FormData(form);
+  const botao = form.querySelector('button[type=submit]'); const rotulo = botao.textContent; const erro = form.querySelector('[data-erro]');
+  botao.disabled = true; botao.textContent = criar ? 'Criando conta…' : 'Entrando…'; erro.textContent = '';
   try {
-    const r = await fonte.call('completarPerfil', { apelido: dados.get('apelido').trim(), whatsapp: dados.get('whatsapp').replace(/\D/g, ''), nascimento: dados.get('nascimento'), aceitaMarketing: dados.get('marketing') === 'on' });
-    avisar(`Cadastro concluído! Você ganhou ${r.creditos} créditos de bônus.`, 'ok');
-  } catch (e) { if ($('perfil-erro')) $('perfil-erro').textContent = erroTexto(e); }
-  finally { if (botao.isConnected) { botao.disabled = false; botao.textContent = 'Concluir cadastro'; } }
+    if (criar) {
+      const r = await fonte.call('cadastrar', {
+        apelido: String(dados.get('apelido')).trim(), email: String(dados.get('email')).trim(), senha: String(dados.get('senha')),
+        whatsapp: String(dados.get('whatsapp')).replace(/\D/g, ''), nascimento: dados.get('nascimento') || undefined, aceitaMarketing: dados.get('marketing') === 'on',
+      });
+      lembrar('esq_recado', r.codigoEnviado ? 'codigo' : 'conta');
+    } else await fonte.call('entrar', { email: String(dados.get('email')).trim(), senha: String(dados.get('senha')) });
+    recarregarPagina();
+  } catch (e) { erro.textContent = erroTexto(e); botao.disabled = false; botao.textContent = rotulo; }
+}
+async function validarWhatsapp(form) {
+  if (!online()) return;
+  const codigo = String(new FormData(form).get('codigo') || '').replace(/\D/g, '');
+  if (codigo.length !== 6) { estado.erroValidacao = 'Digite os 6 números do código.'; estado.infoValidacao = ''; renderValidacao(); $('codigo-zap')?.focus(); return; }
+  const botao = form.querySelector('button[type=submit]'); botao.disabled = true;
+  try {
+    const r = await fonte.call('validarCodigo', { codigo });
+    estado.erroValidacao = ''; estado.infoValidacao = '';
+    avisar(r.bonus ? `WhatsApp confirmado! Você ganhou ${r.bonus} créditos.` : 'WhatsApp confirmado!', 'ok');
+    if (estado.perfil) { estado.perfil = { ...estado.perfil, whatsappVerificado: true, bonusPendente: 0, creditos: r.creditos ?? estado.perfil.creditos }; render(); }
+  } catch (e) { estado.erroValidacao = erroTexto(e); estado.infoValidacao = ''; renderValidacao(); $('codigo-zap')?.focus(); }
+}
+async function reenviarCodigo() {
+  if (estado.reenviando || !online()) return;
+  estado.reenviando = true; estado.erroValidacao = ''; estado.infoValidacao = ''; renderValidacao();
+  try {
+    const r = await fonte.call('enviarCodigo');
+    estado.infoValidacao = r.jaValidado ? 'Seu WhatsApp já está confirmado.' : 'Código enviado! Confira seu WhatsApp.';
+    // O servidor só libera outro código depois de 1 minuto: seguramos o botão até lá.
+    setTimeout(() => { estado.reenviando = false; renderValidacao(); }, 60000);
+  } catch (e) {
+    // Sem zap ligado (failed-precondition) o erro já manda pedir ao balcão; qualquer erro mostra a mensagem do servidor.
+    estado.erroValidacao = erroTexto(e); estado.reenviando = false;
+  }
+  renderValidacao();
 }
 async function favoritar(indice) {
   if (!online()) return;
@@ -336,22 +416,42 @@ function estimarEspera(tipo) {
   return (estado.player?.item ? Math.max(0, (estado.player.item.duracaoSeg || 240) - tempoAtual(estado.player)) : 0) + antes.reduce((n, x) => n + (x.duracaoSeg || 240), 0);
 }
 async function criarRecarga() {
-  if (!online() || !estado.pacote || estado.recarregando || !estado.config.pixHabilitado || estado.pagamento?.status === 'pendente') return;
-  const creditos = estado.pacote; estado.recarregando = true; estado.erros.recarga = ''; renderCreditos();
+  const creditos = valorEscolhido();
+  if (!online() || estado.recarregando || !estado.config.pixHabilitado || !valorValido(creditos)) return;
+  estado.recarregando = true; estado.erros.recarga = ''; renderCreditos();
   try {
     const r = await fonte.call('criarRecarga', { creditos });
-    estado.pagamento = { ...r, id: r.pagamentoId, creditos, valor: creditos, status: 'pendente' };
-    cancelarPagamento?.(); estado.erros.pagamento = '';
-    cancelarPagamento = fonte.ouvirPagamento(r.pagamentoId, (p) => {
-      if (!p) return;
-      const anterior = estado.pagamento?.status;
-      estado.pagamento = { ...estado.pagamento, ...p };
-      estado.erros.pagamento = '';
-      if (p.status === 'pago' && anterior !== 'pago') avisar('Pix pago! Seus créditos chegaram.', 'ok');
-      if (estado.aba === 'creditos') renderCreditos();
-    }, (e) => { estado.erros.pagamento = `Não foi possível acompanhar o Pix: ${erroTexto(e)}. Reabra a página para conferir seu saldo.`; if (estado.aba === 'creditos') renderCreditos(); });
+    abrirPagamento({ id: r.pagamentoId, qrCode: r.qrCode, valor: r.valor, creditos: r.creditos, expiraEm: r.expiraEm, status: 'pendente' });
   } catch (e) { estado.erros.recarga = erroTexto(e); }
   finally { estado.recarregando = false; if (estado.aba === 'creditos') renderCreditos(); }
+}
+// Abre o QR de um Pix (novo ou pendente) e acompanha o status dele em tempo real.
+function abrirPagamento(p) {
+  cancelarPagamento?.(); estado.erros.pagamento = '';
+  estado.pagamento = p; statusPag.set(p.id, p.status);
+  cancelarPagamento = fonte.ouvirPagamento(p.id, (v) => {
+    if (!v || estado.pagamento?.id !== p.id) return;
+    estado.pagamento = { ...estado.pagamento, ...v, id: p.id }; estado.erros.pagamento = '';
+    notificarPagamento(estado.pagamento);
+    if (estado.aba === 'creditos') renderCreditos();
+  }, (e) => { estado.erros.pagamento = `Não foi possível acompanhar o Pix: ${erroTexto(e)}. Confira seu saldo daqui a pouco.`; if (estado.aba === 'creditos') renderCreditos(); });
+  if (estado.aba === 'creditos') renderCreditos();
+}
+function fecharPagamento() { cancelarPagamento?.(); cancelarPagamento = null; estado.pagamento = null; estado.erros.pagamento = ''; if (estado.aba === 'creditos') renderCreditos(); }
+// Avisa uma vez quando um Pix que estava pendente muda de status (vale para o aberto e para os da lista).
+function notificarPagamento(p) {
+  const anterior = statusPag.get(p.id);
+  if (anterior && anterior !== 'pendente' && p.status === 'pendente') return; // dado atrasado: não volta atrás
+  statusPag.set(p.id, p.status);
+  if (anterior !== 'pendente' || p.status === 'pendente') return;
+  if (p.status === 'pago') avisar(`Pix confirmado! ${p.creditos} créditos entraram no seu saldo.`, 'ok');
+  else if (p.status === 'expirado') avisar('Seu Pix venceu. Se você já pagou, fale com o caixa.', 'aviso');
+  else if (p.status === 'cancelado') avisar('Seu Pix foi cancelado.', 'aviso');
+}
+function atualizarBotaoRecarga() {
+  const v = valorEscolhido(); const b = $('gerar-pix');
+  if (b) { b.disabled = !valorValido(v) || estado.recarregando; b.textContent = valorValido(v) ? `Gerar Pix · ${reais(v)}` : 'Escolha um valor'; }
+  document.querySelectorAll('.pacote').forEach((p) => { const sel = estado.valorLivre === '' && Number(p.dataset.pacote) === v; p.classList.toggle('selecionado', sel); p.setAttribute('aria-pressed', String(sel)); });
 }
 async function copiarPix() {
   if (!estado.pagamento?.qrCode || estado.pagamento.status !== 'pendente') return;
@@ -361,26 +461,30 @@ async function copiarPix() {
 
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'form-busca') { e.preventDefault(); fazerBusca(e.target); }
-  if (e.target.id === 'form-perfil') { e.preventDefault(); salvarPerfil(e.target); }
+  if (e.target.id === 'form-entrar' || e.target.id === 'form-criar') { e.preventDefault(); enviarEntrada(e.target); }
+  if (e.target.id === 'form-validar') { e.preventDefault(); validarWhatsapp(e.target); }
 });
-document.addEventListener('input', (e) => { if (e.target.name === 'whatsapp') e.target.value = mascararWhatsApp(e.target.value); });
+document.addEventListener('input', (e) => {
+  if (e.target.name === 'whatsapp') e.target.value = mascararWhatsApp(e.target.value);
+  if (e.target.id === 'codigo-zap') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (e.target.id === 'valor-livre') { estado.valorLivre = e.target.value.replace(/\D/g, '').slice(0, 4); estado.erros.recarga = ''; atualizarBotaoRecarga(); }
+});
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.aba) { mudarAba(b.dataset.aba); return; }
   if (b.dataset.resultado != null) { abrirPedido(listaResultados()[Number(b.dataset.resultado)]); return; }
   if (b.dataset.favorito != null) { await favoritar(Number(b.dataset.favorito)); return; }
   if (b.dataset.tipo) { estado.tipo = b.dataset.tipo; renderOpcoes(); return; }
-  if (b.dataset.pacote) { estado.pacote = Number(b.dataset.pacote); renderCreditos(); return; }
+  if (b.dataset.pacote) { estado.valor = Number(b.dataset.pacote); estado.valorLivre = ''; estado.erros.recarga = ''; renderCreditos(); return; }
+  if (b.dataset.abrirPix) { const p = estado.pagamentos.find((x) => x.id === b.dataset.abrirPix); if (p) abrirPagamento({ ...p }); return; }
+  if (b.dataset.entrada) { trocarEntrada(b.dataset.entrada); return; }
   const acao = b.dataset.action;
-  if (acao === 'login') {
-    if (!online()) return;
-    b.disabled = true; b.textContent = 'Entrando…'; $('login-erro').textContent = '';
-    try { await fonte.login(); } catch (err) { if ($('login-erro')) $('login-erro').textContent = erroTexto(err); }
-    finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Entrar com Google'; } }
-  } else if (acao === 'sair') {
+  if (acao === 'sair') {
     b.disabled = true;
-    try { await fonte.sair(); } catch (err) { avisar(erroTexto(err), 'erro'); if (b.isConnected) b.disabled = false; }
-  } else if (acao === 'favoritas' || acao === 'semana') {
+    try { await fonte.sair(); recarregarPagina(); } catch (err) { avisar(erroTexto(err), 'erro'); if (b.isConnected) b.disabled = false; }
+  } else if (acao === 'reenviar-codigo') await reenviarCodigo();
+  else if (acao === 'fechar-pagamento') fecharPagamento();
+  else if (acao === 'favoritas' || acao === 'semana') {
     estado.origem = acao; estado.erros.busca = ''; renderResultados();
   } else if (acao === 'fechar-resultados') { estado.origem = ''; renderResultados(); }
   else if (acao === 'fechar-pedido') { if (!estado.pedindo) dialog.close(); }
@@ -424,9 +528,16 @@ function limparUsuario() {
   cancelarUsuario.forEach((c) => c()); cancelarUsuario = [];
   cancelarPagamento?.(); cancelarPagamento = null; ultimosStatus.clear(); minhasProntas = false;
   if (dialog.open) dialog.close();
-  estado.perfil = null; estado.pagamento = null; estado.extrato = []; estado.resultados = []; estado.origem = '';
-  estado.aba = 'inicio'; estado.tela = ''; estado.buscaId++; estado.carregando.busca = false;
+  estado.perfil = null; estado.pagamento = null; estado.pagamentos = []; statusPag.clear(); estado.extrato = []; estado.resultados = []; estado.origem = '';
+  estado.aba = 'inicio'; estado.tela = ''; estado.buscaId++; estado.carregando.busca = false; estado.sigValidacao = '';
   perfilLido = false; acessoRegistrado = false;
+}
+// Depois de criar a conta a página recarrega: aqui mostramos o recado e levamos o cliente ao cartão do código.
+function recadoDeBoasVindas() {
+  const recado = recuperar('esq_recado'); if (!recado) return;
+  if (recado === 'codigo') avisar('Conta criada! Enviamos um código pelo WhatsApp.', 'ok');
+  else avisar('Conta criada! Peça ao balcão para validar seu WhatsApp e liberar o bônus.', 'ok');
+  setTimeout(() => { const c = $('codigo-zap'); const cartao = $('validacao'); if (c && recado === 'codigo') { cartao.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } else cartao?.scrollIntoView({ block: 'center' }); }, 150);
 }
 function conectarUsuario(user) {
   limparUsuario(); estado.user = user;
@@ -436,12 +547,18 @@ function conectarUsuario(user) {
   cancelarUsuario.push(fonte.ouvirPerfil(user.uid, (p) => {
     perfilLido = true;
     receberDados('perfil', 'perfil', p);
-    // O documento só pode ser criado por completarPerfil, nunca pelo navegador.
     if (p && !acessoRegistrado) {
       acessoRegistrado = true;
+      recadoDeBoasVindas();
       fonte.ultimoAcesso(user.uid).catch((e) => avisar(`Não foi possível registrar sua visita: ${erroTexto(e)}`, 'aviso'));
     }
   }, (e) => falhaEscuta('perfil', e)));
+  cancelarUsuario.push(fonte.ouvirMeusPagamentos((lista) => {
+    estado.pagamentos = lista;
+    lista.forEach(notificarPagamento);
+    if (estado.pagamento) { const atual = lista.find((x) => x.id === estado.pagamento.id); if (atual && atual.status !== estado.pagamento.status) estado.pagamento = { ...estado.pagamento, ...atual }; }
+    if (estado.aba === 'creditos' && estado.tela === 'principal') renderCreditos();
+  }, (e) => falhaEscuta('pagamentos', e)));
   cancelarUsuario.push(fonte.ouvirMinhas(user.uid, ouvirMinhas, (e) => falhaEscuta('avisos', e)));
   cancelarUsuario.push(fonte.ouvirExtrato(user.uid, (itens) => receberDados('extrato', 'extrato', itens), (e) => falhaEscuta('extrato', e)));
 }
@@ -457,34 +574,26 @@ function iniciarEscutas() {
 
 async function criarFonteReal() {
   const base = await import('./base.js');
-  const [fs, au] = await Promise.all([import(`${base.SDK}/firebase-firestore.js`), import(`${base.SDK}/firebase-auth.js`)]);
-  TIPOS = base.TIPOS; tempoAtual = base.tempoAtual; esperas = base.esperas; esperaTexto = base.esperaTexto;
+  aplicarBase(base);
   estado.config = { ...base.CONFIG_PADRAO };
-  const { doc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, serverTimestamp } = fs;
-  const ouvirDoc = (colecao, id, cb, err) => onSnapshot(doc(base.db, colecao, id), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null), err);
-  const ouvirQuery = (q, cb, err) => onSnapshot(q, (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id }))), err);
   return {
-    call: base.call,
-    ouvirAuth: (cb, err) => au.onAuthStateChanged(base.auth, cb, err),
-    login: async () => {
-      const provider = new au.GoogleAuthProvider();
-      try { await au.signInWithPopup(base.auth, provider); }
-      catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await au.signInWithRedirect(base.auth, provider); else throw e; }
-    },
-    resultadoRedirect: () => au.getRedirectResult(base.auth),
-    sair: () => au.signOut(base.auth),
-    ouvirConfig: (cb, err) => ouvirDoc('config', 'geral', (v) => cb({ ...base.CONFIG_PADRAO, ...v }), err),
-    ouvirEstado: (cb, err) => ouvirDoc('player', 'estado', cb, err),
-    ouvirFila: (cb, err) => ouvirQuery(query(collection(base.db, 'fila'), where('status', '==', 'na_fila'), orderBy('prioridade', 'desc'), orderBy('ordem', 'asc')), cb, err),
-    ouvirSemana: (cb, err) => ouvirDoc('playlistsCasa', 'auto_semana', (v) => cb(v?.itens || []), err),
-    ouvirPerfil: (uid, cb, err) => ouvirDoc('usuarios', uid, cb, err),
-    ouvirMinhas: (uid, cb, err) => ouvirQuery(query(collection(base.db, 'fila'), where('uid', '==', uid), orderBy('criadoEm', 'desc'), limit(15)), cb, err),
-    ouvirExtrato: (uid, cb, err) => ouvirQuery(query(collection(base.db, 'transacoes'), where('uid', '==', uid), orderBy('criadoEm', 'desc'), limit(20)), cb, err),
-    ouvirPagamento: (id, cb, err) => ouvirDoc('pagamentos', id, cb, err),
-    favoritos: (uid, favoritos) => updateDoc(doc(base.db, 'usuarios', uid), { favoritos }),
-    ultimoAcesso: (uid) => updateDoc(doc(base.db, 'usuarios', uid), { ultimoAcessoEm: serverTimestamp() }),
+    call: base.call, eu: base.eu, sair: base.sair,
+    ouvirConexao: base.ouvirConexao,
+    ouvirConfig: base.ouvirConfig,
+    ouvirEstado: base.ouvirEstado,
+    ouvirFila: base.ouvirFila,
+    ouvirSemana: (cb, err) => base.ouvir('playlist', { id: 'auto_semana' }, (v) => cb(Array.isArray(v) ? v : []), err),
+    ouvirPerfil: (_uid, cb, err) => base.ouvir('perfil', {}, cb, err),
+    ouvirMinhas: (_uid, cb, err) => base.ouvir('minhas', {}, cb, err),
+    ouvirExtrato: (_uid, cb, err) => base.ouvir('extrato', {}, cb, err),
+    ouvirMeusPagamentos: (cb, err) => base.ouvir('meusPagamentos', {}, cb, err),
+    ouvirPagamento: (id, cb, err) => base.ouvir('pagamento', { id }, cb, err),
+    favoritos: (_uid, favoritos) => base.call('favoritos', { favoritos }),
+    ultimoAcesso: () => base.call('ultimoAcesso'),
   };
 }
+// Passa para a interface os helpers oficiais de base.js (tipos de pedido, tempos e QR real).
+function aplicarBase(base) { TIPOS = base.TIPOS; tempoAtual = base.tempoAtual; esperas = base.esperas; esperaTexto = base.esperaTexto; qr = base.qrSvg; }
 
 function criarFonteDemo() {
   const agora = Date.now();
@@ -500,34 +609,51 @@ function criarFonteDemo() {
     video('tempo-karaoke', 'Tempo Perdido · karaokê', 'Karaokê Brasil', 302),
   ];
   let user = { uid: 'demo-carla', displayName: 'Carla', email: 'carla@example.invalid' };
-  let perfil = { apelido: 'Carla', creditos: 8, perfilCompleto: true, favoritos: [musicas[3], musicas[4]], ultimoGratisEm: agora - 108000, consentimentoMarketing: { aceito: false } };
+  let perfil = { apelido: 'Carla', email: 'carla@example.invalid', whatsapp: '83999998888', whatsappVerificado: true, bonusPendente: 0, creditos: 8, favoritos: [musicas[3], musicas[4]], ultimoGratisEm: agora - 108000, consentimentoMarketing: { aceito: false } };
   let player = { itemAtualId: 'demo-atual', item: { ...musicas[0], uid: 'demo-rafa', apelido: 'Rafa', tipo: 'agora', protecao: 3 }, segundoAtual: 134, atualizadoEm: agora, pausado: false, pagasSeguidas: 1 };
   let fila = musicas.slice(1, 7).map((m, i) => ({ ...m, id: `demo-fila-${i}`, uid: i === 2 ? user.uid : `demo-pessoa-${i}`, apelido: ['Bia', 'Dudu', 'Carla', 'Calebe', 'Mari', 'Thiago'][i], tipo: i < 2 ? 'topo' : 'gratis', prioridade: i < 2 ? 2 : 1, protecao: 0, custo: i < 2 ? 1 : 0, status: 'na_fila', ordem: i, criadoEm: agora - 60000 * (8 - i) }));
   let extrato = [{ id: 'demo-tx-1', motivo: 'topo', delta: -1, saldoDepois: 8, criadoEm: agora - 120000 }, { id: 'demo-tx-2', motivo: 'topo', delta: -1, saldoDepois: 9, criadoEm: agora - 600000 }, { id: 'demo-tx-3', motivo: 'bonus_cadastro', delta: 10, saldoDepois: 10, criadoEm: agora - 3600000 }];
-  let pagamento = null;
-  // Etapas opcionais ajudam a revisar login e cadastro sem credenciais nem Firebase.
+  let pagamentos = [];
+  // Etapas opcionais para revisar as telas sem servidor: entrar (abas), criar (aba Criar conta) e validar (cartão do WhatsApp).
   const etapa = new URLSearchParams(location.search).get('etapa');
-  if (etapa === 'entrar') user = null;
-  if (etapa === 'cadastro') perfil.perfilCompleto = false;
+  if (etapa === 'entrar' || etapa === 'criar') user = null;
+  if (etapa === 'criar') estado.entrada = 'criar';
+  if (etapa === 'validar') perfil = { ...perfil, creditos: 0, whatsappVerificado: false, bonusPendente: 10 };
   const assinantes = new Map();
-  // As escutas são assíncronas como no Firebase, e sempre podem ser canceladas.
-  const valor = (chave) => ({ auth: user, perfil, player, fila, extrato, minhas: fila.filter((x) => x.uid === user?.uid), pagamento, semana: musicas.slice(1), config: { minutosEntreGratis: 5, maxGratisNaFilaPorPessoa: 0, maxPagasSeguidas: 3, filaMax: 30, pacotesPix: [5, 10, 20, 50], pixHabilitado: true, bonusCadastro: 10 } })[chave];
-  const ouvir = (chave, cb) => { if (!assinantes.has(chave)) assinantes.set(chave, new Set()); assinantes.get(chave).add(cb); queueMicrotask(() => { if (assinantes.get(chave)?.has(cb)) cb(structuredClone(valor(chave))); }); return () => assinantes.get(chave)?.delete(cb); };
-  const emitir = (...chaves) => chaves.forEach((chave) => assinantes.get(chave)?.forEach((cb) => cb(structuredClone(valor(chave)))));
+  const CODIGO_DEMO = '123456';
+  // As escutas são assíncronas como no servidor real, e sempre podem ser canceladas.
+  const valor = (chave, id) => ({ perfil, player, fila, extrato, minhas: fila.filter((x) => x.uid === user?.uid), meusPagamentos: pagamentos, pagamento: pagamentos.find((x) => x.id === id) || null, semana: musicas.slice(1), config: { minutosEntreGratis: 5, maxGratisNaFilaPorPessoa: 0, maxPagasSeguidas: 3, filaMax: 30, pacotesPix: [5, 10, 20, 50], pixHabilitado: true, pixMaximo: 200, bonusCadastro: 10 } })[chave];
+  const ouvir = (chave, cb, id) => { const e = { cb, id }; if (!assinantes.has(chave)) assinantes.set(chave, new Set()); assinantes.get(chave).add(e); queueMicrotask(() => { if (assinantes.get(chave)?.has(e)) cb(structuredClone(valor(chave, id))); }); return () => assinantes.get(chave)?.delete(e); };
+  const emitir = (...chaves) => chaves.forEach((chave) => assinantes.get(chave)?.forEach((e) => e.cb(structuredClone(valor(chave, e.id)))));
   function transacao(delta, motivo) { perfil.creditos += delta; extrato.unshift({ id: `demo-tx-${Date.now()}`, delta, motivo, saldoDepois: perfil.creditos, criadoEm: Date.now() }); emitir('perfil', 'extrato'); }
   return {
-    ouvirAuth: (cb) => ouvir('auth', cb), ouvirConfig: (cb) => ouvir('config', cb), ouvirEstado: (cb) => ouvir('player', cb), ouvirFila: (cb) => ouvir('fila', cb), ouvirSemana: (cb) => ouvir('semana', cb),
-    ouvirPerfil: (_uid, cb) => ouvir('perfil', cb), ouvirMinhas: (_uid, cb) => ouvir('minhas', cb), ouvirExtrato: (_uid, cb) => ouvir('extrato', cb), ouvirPagamento: (_id, cb) => ouvir('pagamento', cb),
-    resultadoRedirect: async () => null,
-    login: async () => { user = { uid: 'demo-carla', displayName: 'Carla', email: 'carla@example.invalid' }; emitir('auth'); },
-    sair: async () => { user = null; emitir('auth'); },
+    eu: async () => ({ uid: user?.uid || null, admin: false, cliente: Boolean(user), email: user?.email || null, haAdmins: true, whatsappLigado: true }),
+    ouvirConexao: () => () => {},
+    ouvirConfig: (cb) => ouvir('config', cb), ouvirEstado: (cb) => ouvir('player', cb), ouvirFila: (cb) => ouvir('fila', cb), ouvirSemana: (cb) => ouvir('semana', cb),
+    ouvirPerfil: (_uid, cb) => ouvir('perfil', cb), ouvirMinhas: (_uid, cb) => ouvir('minhas', cb), ouvirExtrato: (_uid, cb) => ouvir('extrato', cb),
+    ouvirMeusPagamentos: (cb) => ouvir('meusPagamentos', cb), ouvirPagamento: (id, cb) => ouvir('pagamento', cb, id),
+    sair: async () => { user = null; },
     ultimoAcesso: async () => {},
     favoritos: async (_uid, favoritos) => { perfil.favoritos = favoritos; emitir('perfil'); },
-    pagarDemo: () => { if (pagamento?.status !== 'pendente') return; pagamento.status = 'pago'; transacao(pagamento.creditos, 'compra_pix'); emitir('pagamento'); },
+    pagarDemo: () => { const p = pagamentos.find((x) => x.id === estado.pagamento?.id); if (p?.status !== 'pendente') return; p.status = 'pago'; transacao(p.creditos, 'compra_pix'); emitir('pagamento', 'meusPagamentos'); },
     call: async (nome, dados = {}) => {
       if (nome === 'buscar') return { resultados: musicas.filter((x) => x.titulo.toLocaleLowerCase('pt-BR').includes(dados.termo.toLocaleLowerCase('pt-BR'))) };
       if (nome === 'lerLink') return { video: musicas[7] };
-      if (nome === 'completarPerfil') { perfil = { ...perfil, ...dados, creditos: 10, perfilCompleto: true, consentimentoMarketing: { aceito: dados.aceitaMarketing } }; emitir('perfil'); return { creditos: 10 }; }
+      if (nome === 'entrar') {
+        if (!dados.email || !dados.senha) throw new Error('E-mail ou senha não conferem.');
+        user = { uid: 'demo-carla', email: dados.email }; perfil = { ...perfil, email: dados.email }; return { uid: user.uid };
+      }
+      if (nome === 'cadastrar') {
+        user = { uid: 'demo-novo', email: dados.email };
+        perfil = { apelido: dados.apelido, email: dados.email, whatsapp: dados.whatsapp, nascimento: dados.nascimento || null, whatsappVerificado: false, bonusPendente: 10, creditos: 0, favoritos: [], ultimoGratisEm: null, consentimentoMarketing: { aceito: dados.aceitaMarketing } };
+        extrato = []; pagamentos = []; return { uid: user.uid, codigoEnviado: true };
+      }
+      if (nome === 'enviarCodigo') return { enviado: true };
+      if (nome === 'validarCodigo') {
+        if (String(dados.codigo) !== CODIGO_DEMO) throw new Error(`Código não confere. (no demo, use ${CODIGO_DEMO})`);
+        if (!perfil.whatsappVerificado) { const bonus = perfil.bonusPendente; perfil.whatsappVerificado = true; perfil.bonusPendente = 0; transacao(bonus, 'bonus_cadastro'); return { creditos: perfil.creditos, bonus }; }
+        return { creditos: perfil.creditos, bonus: 0 };
+      }
       if (nome === 'pedir') {
         const motivo = motivoDesabilitado(dados.tipo); if (motivo) throw new Error(motivo);
         const custo = TIPOS[dados.tipo].preco; const p = previsao(dados.tipo);
@@ -540,19 +666,44 @@ function criarFonteDemo() {
         return { itemId: item.id, acao: p.corta ? 'tocando' : 'enfileirou', posicao: p.corta ? 0 : fila.findIndex((x) => x.id === item.id) + 1, creditos: perfil.creditos };
       }
       if (nome === 'tirarMinha') { if (player.item?.uid !== user.uid) throw new Error('A música atual não é sua.'); const proxima = fila.shift(); player = { ...player, itemAtualId: proxima?.id || null, item: proxima || null, segundoAtual: 0, atualizadoEm: Date.now() }; emitir('player', 'fila', 'minhas'); return {}; }
-      if (nome === 'criarRecarga') { pagamento = { id: `demo-pix-${Date.now()}`, pagamentoId: `demo-pix-${Date.now()}`, qrCode: 'DEMONSTRAÇÃO — SEM VALOR PARA PAGAMENTO', qrCodeBase64: '', creditos: dados.creditos, valor: dados.creditos, expiraEm: Date.now() + 900000, status: 'pendente' }; return structuredClone(pagamento); }
+      if (nome === 'criarRecarga') {
+        const creditos = Number(dados.creditos);
+        if (!Number.isInteger(creditos) || creditos < 1 || creditos > 200) throw new Error('Créditos deve estar entre 1 e 200.');
+        const id = `demo-pix-${Date.now()}`;
+        // Texto de exemplo (não é um Pix válido): só serve para mostrar um QR de verdade na demonstração.
+        const p = { id, uid: user.uid, creditos, valor: creditos, metodo: 'pix', gateway: 'manual', qrCode: `DEMONSTRACAO-ESQUENTARADIO-SEM-VALOR-${creditos}-${id}`, status: 'pendente', criadoEm: Date.now(), expiraEm: Date.now() + 1800000 };
+        pagamentos.unshift(p); emitir('meusPagamentos');
+        return { pagamentoId: id, qrCode: p.qrCode, valor: p.valor, creditos, expiraEm: p.expiraEm };
+      }
       throw new Error('Ação indisponível na demonstração.');
     },
   };
 }
 
+let escutasIniciadas = false; let temporizadorConexao = 0;
+// Pergunta ao servidor quem está logado (cookie) e liga as escutas certas; evita piscar a tela de entrada.
+async function iniciarSessao() {
+  try {
+    const s = await fonte.eu();
+    estado.sessao = s || {};
+    const user = s?.uid ? { uid: s.uid, email: s.email } : null;
+    if (!escutasIniciadas) { escutasIniciadas = true; estado.user = user; iniciarEscutas(); if (!user) render(); } else conectarUsuario(user);
+  } catch (e) { falhaInicial(e); }
+}
 async function iniciar() {
   try {
-    fonte = DEMO ? criarFonteDemo() : await criarFonteReal();
-    // Só iniciamos leituras após o primeiro estado de autenticação, evitando piscar o login.
-    let iniciou = false;
-    fonte.ouvirAuth((user) => { conectarUsuario(user); if (!iniciou) { iniciou = true; iniciarEscutas(); } }, (e) => falhaInicial(e));
-    fonte.resultadoRedirect().catch((e) => avisar(erroTexto(e), 'erro'));
+    if (DEMO) {
+      // O demo não precisa de servidor: só importamos o QR real (base.js só conecta ao chamar ouvir/call).
+      try { const base = await import('./base.js'); qr = base.qrSvg; } catch { /* sem o módulo: o QR vira texto */ }
+      fonte = criarFonteDemo();
+    } else fonte = await criarFonteReal();
+    // Aviso discreto quando a conexão em tempo real com o servidor da loja cai (só depois de alguns segundos).
+    fonte.ouvirConexao((ok) => {
+      clearTimeout(temporizadorConexao);
+      if (ok) { estado.semServidor = false; atualizarConexao(); }
+      else temporizadorConexao = setTimeout(() => { estado.semServidor = true; atualizarConexao(); }, 3000);
+    });
+    await iniciarSessao();
   } catch (e) { falhaInicial(e); }
 }
 function falhaInicial(e) {

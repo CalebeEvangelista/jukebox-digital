@@ -178,7 +178,7 @@ setInterval(() => {
 }, 25000).unref();
 
 // ---------- arquivos das telas ----------
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const ROTAS = { '/': 'index.html', '/adm': 'adm/index.html', '/adm/': 'adm/index.html', '/tv': 'tv/index.html', '/tv/': 'tv/index.html', '/privacidade': 'privacidade.html' };
 function servirArquivo(req, res, caminho) {
   let rel = ROTAS[caminho] || decodeURIComponent(caminho).replace(/^\/+/, '');
