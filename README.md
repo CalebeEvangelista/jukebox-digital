@@ -51,7 +51,7 @@ Vídeo que não deixa tocar fora do YouTube é pulado e os créditos voltam.
 ```
 cd servidor
 node index.js                 # http://127.0.0.1:8097 (Node 24, sem npm install)
-node --test test/             # regras + ponta a ponta (cadastro, fila, Pix, tempo real)
+node --test                   # regras + ponta a ponta (cadastro, fila, Pix, tempo real)
 ```
 - `servidor/`: Node puro + SQLite embutido (`node:sqlite`); banco em `servidor/dados/`.
 - `public/`: as 3 telas (HTML/CSS/JS sem build). `public/js/base.js` é a única ponte com o servidor.
