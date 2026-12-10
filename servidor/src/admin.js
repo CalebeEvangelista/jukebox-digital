@@ -1,21 +1,44 @@
 'use strict';
 
-const { db, ref, auth, timestamp, FIRST_ADMIN_UID } = require('./firebase');
-const { randomBytes } = require('node:crypto');
+const { db, ref, timestamp } = require('./banco');
 const { login, administrador, texto, documento, inteiro } = require('./acesso');
 const { falhar, millis, extrairVideoId, filtrarResultado } = require('./regras');
 const { lerVideo } = require('./youtube');
-const { dados, carregarContexto, criarItem, gravarEstado, tocar, cortar, lancar, proximaDaFila, prepararReembolso, ordenarFila } = require('./fila');
+const { dados, carregarContexto, criarItem, gravarEstado, tocar, cortar, lancar, proximaDaFila, prepararReembolso, ordenarFila, PLAYER_PADRAO } = require('./fila');
+const pix = require('./pix');
+const contas = require('./contas');
 
 async function admEntrar(request) {
   const uid = login(request);
+  const s = ref('admins', uid).lerAgora();
+  return s ? { admin: true, nome: s.nome, email: s.email } : { admin: false };
+}
+// Só um computador toca o som por vez. A posse é da sessão que assumiu por último.
+async function playerAssumir(request) {
+  const sessao = texto(request.data?.sessao, 'Sessão do player', 8, 200);
   return db.runTransaction(async (tx) => {
-    const [s, admins] = await Promise.all([tx.get(ref('admins', uid)), tx.get(db.collection('admins').limit(1))]);
-    if (s.exists) return { admin: true, nome: s.data().nome };
-    if (!admins.empty || !FIRST_ADMIN_UID.value() || uid !== FIRST_ADMIN_UID.value()) return { admin: false };
-    const nome = String(request.auth.token.name || 'Administrador');
-    tx.create(s.ref, { nome, email: String(request.auth.token.email || ''), adicionadoPor: uid, criadoEm: timestamp() });
-    return { admin: true, nome };
+    const s = await tx.get(ref('player', 'estado'));
+    const v = s.data() || {};
+    if (!request.data?.forcar && v.playerSessao && v.playerSessao !== sessao && Date.now() - millis(v.ultimoSinalEm) < 15000) return { assumiu: false };
+    const agora = Date.now();
+    tx.set(ref('player', 'estado'), { ...PLAYER_PADRAO, ...v, playerSessao: sessao, ultimoSinalEm: agora, atualizadoEm: agora });
+    return { assumiu: true };
+  });
+}
+async function playerBatimento(request) {
+  const d = request.data || {};
+  const sessao = texto(d.sessao, 'Sessão do player', 8, 200);
+  if (typeof d.segundoAtual !== 'number' || !Number.isFinite(d.segundoAtual) || d.segundoAtual < 0 || d.segundoAtual > 86400) falhar('invalid-argument', 'Tempo do player inválido.');
+  if (typeof d.pausado !== 'boolean') falhar('invalid-argument', 'Estado de pausa inválido.');
+  const volume = inteiro(Math.round(Number(d.volume)), 'Volume', 0, 100);
+  return db.runTransaction(async (tx) => {
+    const s = await tx.get(ref('player', 'estado'));
+    const v = s.data() || {};
+    // Outro computador assumiu: este para de mandar sinal (o painel percebe pela escuta do estado).
+    if (v.playerSessao && v.playerSessao !== sessao) return { dono: false };
+    const agora = Date.now();
+    tx.set(ref('player', 'estado'), { ...PLAYER_PADRAO, ...v, segundoAtual: d.segundoAtual, pausado: d.pausado, volume, playerSessao: sessao, ultimoSinalEm: agora, atualizadoEm: agora });
+    return { dono: true };
   });
 }
 async function playerEvento(request) {
@@ -67,12 +90,16 @@ function validarConfig(campos) {
       resultado[k] = [...new Set(v.map((x) => inteiro(x, 'Pacote Pix', 1, 10000)))].sort((a, b) => a - b);
     } else if (k === 'playlistAtiva') resultado[k] = documento(v, 'Playlist');
     else if (k === 'nomeCasa') resultado[k] = texto(v, 'Nome da casa', 1, 100);
+    else if (k === 'pixChave') resultado[k] = v === '' ? '' : texto(v, 'Chave Pix', 1, 77);
+    else if (k === 'pixNome') resultado[k] = texto(v, 'Nome no Pix', 1, 25);
+    else if (k === 'pixCidade') resultado[k] = texto(v, 'Cidade no Pix', 1, 15);
+    else if (k === 'pixMaximo') resultado[k] = inteiro(v, 'Valor máximo do Pix', 1, 10000);
     else if (k === 'urlApp') {
       if (v !== '') {
         try {
           const u = new URL(v);
-          if (u.username || u.password || (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)))) throw new Error();
-        } catch { falhar('invalid-argument', 'Informe uma URL HTTPS válida para o aplicativo.'); }
+          if (u.username || u.password || !['http:', 'https:'].includes(u.protocol)) throw new Error();
+        } catch { falhar('invalid-argument', 'Informe o endereço do aplicativo, começando com http:// ou https://.'); }
       }
       if (typeof v !== 'string' || v.length > 500) falhar('invalid-argument', 'URL do aplicativo inválida.');
       resultado[k] = v;
@@ -233,32 +260,12 @@ async function admAcao(request) {
     });
     return { ok: true };
   }
+  if (d.acao === 'confirmarPagamento') return pix.confirmar(d.pagamentoId, adminUid);
+  if (d.acao === 'cancelarPagamento') return pix.cancelar(d.pagamentoId, adminUid);
+  if (d.acao === 'vender') return pix.venderNoBalcao(request);
+  if (d.acao === 'validarWhatsapp') return contas.admValidarWhatsapp(adminUid, documento(d.uid, 'Usuário'));
+  if (d.acao === 'senha') return contas.admSenha(request);
   falhar('invalid-argument', 'Ação do balcão desconhecida.');
-}
-async function admAdicionar(request) {
-  const adminUid = request.auth.uid;
-  const email = texto(request.data?.email, 'E-mail', 3, 254).toLowerCase();
-  const nome = texto(request.data?.nome, 'Nome', 2, 100);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) falhar('invalid-argument', 'Informe um e-mail válido.');
-  let usuario;
-  let criado = false;
-  try { usuario = await auth.getUserByEmail(email); }
-  catch (e) {
-    if (e.code !== 'auth/user-not-found') throw e;
-    try {
-      usuario = await auth.createUser({ email, displayName: nome, password: randomBytes(32).toString('base64url') });
-      criado = true;
-    } catch (erro) {
-      if (erro.code !== 'auth/email-already-exists') throw erro;
-      usuario = await auth.getUserByEmail(email);
-    }
-  }
-  await db.runTransaction(async (tx) => {
-    const [ator, destino] = await Promise.all([tx.get(ref('admins', adminUid)), tx.get(ref('admins', usuario.uid))]);
-    if (!ator.exists) falhar('permission-denied', 'Seu acesso de administrador foi removido.');
-    tx.set(destino.ref, { email, nome, adicionadoPor: destino.data()?.adicionadoPor || adminUid, criadoEm: destino.data()?.criadoEm || timestamp() });
-  });
-  return { uid: usuario.uid, criado };
 }
 async function admRemover(request) {
   const adminUid = request.auth.uid;
@@ -273,4 +280,4 @@ async function admRemover(request) {
   });
   return { ok: true };
 }
-module.exports = { admEntrar, playerEvento, admAcao, admAdicionar, admRemover, recalcularPlaylists, validarConfig };
+module.exports = { admEntrar, playerAssumir, playerBatimento, playerEvento, admAcao, admAdicionar: contas.admAdicionar, admRemover, recalcularPlaylists, validarConfig };

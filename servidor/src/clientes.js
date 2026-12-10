@@ -1,39 +1,31 @@
 'use strict';
 
-const { db, ref, timestamp } = require('./firebase');
-const { login, validarUsuario, texto, lerConfig } = require('./acesso');
+const { db, ref, timestamp } = require('./banco');
+const { login, validarUsuario, lerConfig } = require('./acesso');
 const { configurar, validarPedido, decidirPedido, filtrarResultado, falhar, ordenarFila } = require('./regras');
 const { lerVideo, buscarVideos, videoDoLink } = require('./youtube');
 const { carregarContexto, criarItem, gravarEstado, tocar, cortar, lancar, proximaDaFila } = require('./fila');
 
-async function completarPerfil(request) {
+// Favoritos e "última visita" eram gravados direto pelo navegador no Firebase; agora passam por aqui.
+async function favoritos(request) {
   const uid = login(request);
-  const d = request.data || {};
-  const apelido = texto(d.apelido, 'Apelido', 2, 20);
-  let whatsapp = texto(d.whatsapp, 'WhatsApp', 10, 20).replace(/\D/g, '');
-  if (whatsapp.startsWith('55') && whatsapp.length > 11) whatsapp = whatsapp.slice(2);
-  if (!/^\d{10,11}$/.test(whatsapp)) falhar('invalid-argument', 'Informe o WhatsApp com DDD.');
-  const nascimento = texto(d.nascimento, 'Nascimento', 10, 10);
-  const data = new Date(`${nascimento}T12:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || !Number.isFinite(data.getTime()) || data.toISOString().slice(0, 10) !== nascimento || nascimento > new Date().toISOString().slice(0, 10) || nascimento < '1900-01-01') falhar('invalid-argument', 'Informe uma data de nascimento válida.');
-  if (typeof d.aceitaMarketing !== 'boolean') falhar('invalid-argument', 'Informe sua escolha de consentimento.');
-  return db.runTransaction(async (tx) => {
-    const [s, conf] = await Promise.all([tx.get(ref('usuarios', uid)), tx.get(ref('config', 'geral'))]);
-    const config = configurar(conf.data());
-    const atual = s.data();
-    const primeiro = !s.exists;
-    const em = timestamp();
-    const creditos = primeiro ? config.bonusCadastro : atual.creditos;
-    tx.set(s.ref, {
-      ...(primeiro ? { creditos, ultimoGratisEm: null, bloqueado: false, criadoEm: em, favoritos: [] } : {}),
-      nome: String(request.auth.token.name || ''), email: String(request.auth.token.email || ''), fotoUrl: String(request.auth.token.picture || ''),
-      apelido, whatsapp, nascimento, perfilCompleto: true,
-      consentimentoMarketing: { aceito: d.aceitaMarketing, em, versaoTexto: 'v1' },
-      ultimoAcessoEm: em, visitas: (atual?.visitas || 0) + 1,
-    }, { merge: true });
-    if (primeiro) lancar(tx, { uid, delta: creditos, saldoDepois: creditos, motivo: 'bonus_cadastro' }, em, `cadastro_${uid}`);
-    return { creditos };
+  const lista = request.data?.favoritos;
+  if (!Array.isArray(lista) || lista.length > 30) falhar('invalid-argument', 'Até 30 favoritos.');
+  const limpos = lista.map((v) => Object.fromEntries(['videoId', 'titulo', 'canal', 'duracaoSeg', 'thumbUrl'].map((k) => [k, typeof v?.[k] === 'string' ? v[k].slice(0, 300) : Number.isFinite(v?.[k]) ? v[k] : null])))
+    .filter((v) => /^[\w-]{11}$/.test(v.videoId || ''));
+  await ref('usuarios', uid).update({ favoritos: limpos });
+  return { ok: true };
+}
+async function ultimoAcesso(request) {
+  const uid = login(request);
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref('usuarios', uid));
+    if (!s.exists) return;
+    // Conta uma visita nova a cada 6 horas sem aparecer.
+    const nova = Date.now() - (s.data().ultimoAcessoEm || 0) > 6 * 3600000;
+    tx.update(s.ref, { ultimoAcessoEm: timestamp(), ...(nova ? { visitas: (s.data().visitas || 0) + 1 } : {}) });
   });
+  return { ok: true };
 }
 async function buscar(request) {
   return buscarVideos(request.data?.termo, await lerConfig());
@@ -76,4 +68,4 @@ async function tirarMinha(request) {
     return { estado: proximaDaFila(tx, ctx) };
   });
 }
-module.exports = { completarPerfil, buscar, lerLink, pedir, tirarMinha };
+module.exports = { favoritos, ultimoAcesso, buscar, lerLink, pedir, tirarMinha };

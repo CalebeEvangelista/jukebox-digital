@@ -6,6 +6,7 @@ const CONFIG_PADRAO = Object.freeze({
   duracaoMaxSeg: 480, janelaRepeticaoMin: 60, filaMax: 30, bonusCadastro: 10,
   palavrasBloqueadas: [], pacotesPix: [5, 10, 20, 50], pixHabilitado: false,
   playlistAtiva: 'auto_semana', urlApp: '', nomeCasa: 'Esquenta do Povo', volumeMax: 100,
+  pixChave: '', pixNome: 'ESQUENTA DO POVO', pixCidade: 'CAMPINA GRANDE', pixMaximo: 200,
 });
 const TIPOS = Object.freeze({
   gratis: { custo: 0, prioridade: 1, protecao: 0 },

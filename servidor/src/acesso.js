@@ -1,6 +1,6 @@
 'use strict';
 
-const { ref } = require('./firebase');
+const { ref } = require('./banco');
 const { falhar, configurar } = require('./regras');
 function login(request) {
   if (!request.auth?.uid) falhar('unauthenticated', 'Entre na sua conta para continuar.');

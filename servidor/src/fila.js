@@ -1,6 +1,6 @@
 'use strict';
 
-const { db, ref, timestamp } = require('./firebase');
+const { db, ref, timestamp } = require('./banco');
 const { configurar, millis, ordenarFila, escolherProxima, escolherDaCasa, falhar } = require('./regras');
 const dados = (snapshot) => snapshot.docs.map((s) => ({ ...s.data(), id: s.id }));
 const PLAYER_PADRAO = { itemAtualId: null, item: null, iniciouEm: null, segundoAtual: 0, pausado: false, volume: 100, pagasSeguidas: 0, ultimoSinalEm: null, playerSessao: null, ultimoCorte: null };
@@ -88,4 +88,4 @@ function cortar(tx, ctx, por, { cliente = false, tipo = 'adm' } = {}) {
   }
   return {};
 }
-module.exports = { dados, carregarContexto, criarItem, gravarEstado, tocar, proximaDaFila, lancar, prepararReembolso, cortar, ordenarFila };
+module.exports = { PLAYER_PADRAO, dados, carregarContexto, criarItem, gravarEstado, tocar, proximaDaFila, lancar, prepararReembolso, cortar, ordenarFila };

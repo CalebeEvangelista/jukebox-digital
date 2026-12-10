@@ -1,0 +1,12 @@
+{
+  "name": "esquentaradio-servidor",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Servidor local da jukebox EsquentaRadio (roda no Morpheus/CasaOS)",
+  "main": "index.js",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test/regras.test.js test/servicos.test.js test/servidor.test.js"
+  }
+}

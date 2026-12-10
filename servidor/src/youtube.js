@@ -1,7 +1,7 @@
 'use strict';
 
 const { falhar, extrairVideoId, filtrarResultado, configurar, millis } = require('./regras');
-const { db, ref, timestamp, YOUTUBE_API_KEY } = require('./firebase');
+const { db, ref, timestamp, YOUTUBE_API_KEY } = require('./banco');
 const { createHash } = require('node:crypto');
 const SEMANA = 7 * 86400000;
 const chaveCache = (s) => createHash('sha256').update(s).digest('hex');
