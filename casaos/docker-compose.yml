@@ -1,0 +1,90 @@
+# EsquentaRadio no CasaOS (Morpheus).
+# CasaOS > App Store > "+" (Instalar um app personalizado) > Importar > cole este arquivo.
+# A cada vez que o app (re)inicia, ele baixa a versão mais nova do GitHub e sobe.
+# Os dados (contas, fila, créditos) ficam em /DATA/AppData/esquentaradio/dados e não se perdem.
+# A chave Pix NÃO vai aqui no GitHub: preencha PIX_CHAVE no CasaOS ou em ADM > Configurações.
+name: esquentaradio
+services:
+  esquentaradio:
+    image: node:24-alpine
+    container_name: esquentaradio
+    restart: unless-stopped
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$${ATUALIZAR:-1}" != "0" ] || [ ! -f /app/servidor/index.js ]; then
+          echo "Baixando a versão mais nova do GitHub..."
+          if node -e "fetch(process.env.REPO).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>require('fs').writeFileSync('/tmp/codigo.tgz',Buffer.from(b)))" \
+            && rm -rf /tmp/novo && mkdir -p /tmp/novo && tar xzf /tmp/codigo.tgz -C /tmp/novo --strip-components=1; then
+            rm -rf /app/* && cp -r /tmp/novo/. /app/ && echo "Código atualizado."
+          else
+            echo "Não deu para baixar agora: usando a versão que já estava aqui."
+          fi
+        fi
+        exec node /app/servidor/index.js
+    environment:
+      TZ: America/Fortaleza
+      PORTA: "8097"
+      BANCO: /dados/esquentaradio.db
+      REPO: https://codeload.github.com/CalebeEvangelista/jukebox-digital/tar.gz/refs/heads/main
+      ATUALIZAR: "1"
+      # Endereço que vai no QR code (celular do cliente no Wi-Fi da loja).
+      URL_APP: http://192.168.0.22:8097
+      # Pix manual (só na primeira vez; depois vale o que estiver em ADM > Configurações).
+      PIX_CHAVE: ""
+      PIX_NOME: ESQUENTA DO POVO
+      PIX_CIDADE: CAMPINA GRANDE
+      # Opcionais: busca de músicas por nome (chave da API do YouTube) e código pelo WhatsApp.
+      YOUTUBE_API_KEY: ""
+      WHATSAPP_URL: ""
+    volumes:
+      - /DATA/AppData/esquentaradio/dados:/dados
+    ports:
+      - "8097:8097"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8097/api/saude"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    x-casaos:
+      envs:
+        - container: URL_APP
+          description:
+            pt_BR: Endereço do app na rede da loja (vai no QR code)
+        - container: PIX_CHAVE
+          description:
+            pt_BR: Chave Pix que recebe as recargas
+      ports:
+        - container: "8097"
+          description:
+            pt_BR: Telas do EsquentaRadio (/ cliente, /adm balcão, /tv telão)
+      volumes:
+        - container: /dados
+          description:
+            pt_BR: Banco de dados (contas, fila, créditos)
+x-casaos:
+  architectures:
+    - amd64
+  main: esquentaradio
+  author: Esquenta do Povo
+  developer: Esquenta do Povo
+  category: Entretenimento
+  description:
+    pt_BR: Jukebox da loja. Clientes pedem música pelo celular, o balcão toca e a TV mostra a fila.
+  tagline:
+    pt_BR: Sua música, sua noite
+  icon: https://raw.githubusercontent.com/CalebeEvangelista/jukebox-digital/main/public/assets/icone-amarelo.svg
+  title:
+    pt_BR: EsquentaRadio
+    en_us: EsquentaRadio
+  index: /adm
+  port_map: "8097"
+  scheme: http

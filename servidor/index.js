@@ -16,7 +16,7 @@ const contas = require('./src/contas');
 const whatsapp = require('./src/whatsapp');
 const { ESCUTAS, permitido } = require('./src/escutas');
 
-const PORTA = Number(process.env.PORTA) || 8095;
+const PORTA = Number(process.env.PORTA) || 8097;
 const PUBLICO = path.resolve(process.env.PUBLICO || path.join(__dirname, '..', 'public'));
 const COOKIE = 'er_sessao';
 const log = (...a) => console.log(new Date().toISOString(), ...a);

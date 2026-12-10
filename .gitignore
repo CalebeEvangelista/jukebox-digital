@@ -1,4 +1,6 @@
 node_modules/
-.firebase/
 *.log
 .qa*/
+servidor/dados/
+casaos/*.local.yml
+.env
