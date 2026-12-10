@@ -4,3 +4,9 @@ node_modules/
 servidor/dados/
 casaos/*.local.yml
 .env
+
+# Chaves de conta de serviço do Firebase/Google: nunca subir
+firebase.json
+*adminsdk*.json
+*service-account*.json
+*-serviceAccount*.json
