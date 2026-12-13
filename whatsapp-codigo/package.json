@@ -1,0 +1,10 @@
+{
+  "name": "esquentaradio-codigo-whatsapp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gera e confere o código de 6 dígitos do cadastro, mandado pela ponte do WhatsApp da loja.",
+  "engines": { "node": ">=20" },
+  "dependencies": { "firebase-admin": "^12.7.0" },
+  "scripts": { "start": "node index.js" }
+}

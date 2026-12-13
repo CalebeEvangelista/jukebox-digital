@@ -1,6 +1,8 @@
 // Tela do cliente (celular): entrar ou criar conta, pedir música, ver a fila, recarregar por Pix.
 import { entrar, cadastrar, sair, ouvirEu, ouvirConfig, ouvirFila, ouvirMeusPagamentos, buscarPorNome, lerLink, pedirMusica, criarPix, CUSTO } from "./fb.js";
 import { qrSvg, esc, reais, thumb, avisar } from "./base.js";
+import { auth } from "./fb.js";
+import { WHATSAPP_CODIGO_URL } from "./config.js";
 
 const app = document.getElementById("app");
 const ERROS = {
@@ -24,6 +26,7 @@ let ultimoPix = null;
 let aba = "entrar";
 let uidTela = null;          // uid da tela montada (evita reconstruir a cada atualização de saldo)
 let pararPagamentos = null;
+let codigoEnviado = false;   // já mandamos um código nesta sessão
 
 // ---------- telas ----------
 function telaCarregando() {
@@ -93,8 +96,36 @@ function renderWhats() {
   if (!el) return;
   if (!eu || eu.whatsappVerificado) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
-  el.innerHTML = `<h2>Confirme seu WhatsApp e ganhe ${eu.bonusPendente ?? 10} créditos</h2>
-    <p class="ajuda">Passa no caixa com o celular: o atendente confirma e os créditos entram na hora.</p>`;
+  const bonus = eu.bonusPendente ?? 10;
+  if (!WHATSAPP_CODIGO_URL) {
+    el.innerHTML = `<h2>Confirme seu WhatsApp e ganhe ${bonus} créditos</h2>
+      <p class="ajuda">Passa no caixa com o celular: o atendente confirma e os créditos entram na hora.</p>`;
+    return;
+  }
+  const final = String(eu.whatsapp || "").slice(-4);
+  el.innerHTML = `<h2>Confirme seu WhatsApp e ganhe ${bonus} créditos</h2>
+    <p class="ajuda">${codigoEnviado
+      ? `Digita o código de 6 números que chegou no WhatsApp final ${esc(final)}.`
+      : `Vamos mandar um código de 6 números para o WhatsApp final ${esc(final)}.`}</p>
+    ${codigoEnviado ? `
+      <form id="f-codigo" class="inline">
+        <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required style="max-width:170px;letter-spacing:.3em;font-size:1.3rem">
+        <button class="botao" type="submit">Confirmar</button>
+      </form>
+      <button type="button" class="link" data-acao="enviarCodigo">Reenviar código</button>` : `
+      <button type="button" class="botao" data-acao="enviarCodigo">Mandar código</button>`}`;
+}
+
+async function chamarCodigo(caminho, corpo = {}) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(WHATSAPP_CODIGO_URL + caminho, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify(corpo),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || "Não deu certo agora. Tenta de novo.");
+  return j;
 }
 
 function renderResultados() {
@@ -198,6 +229,18 @@ app.addEventListener("click", async (ev) => {
   if (t.dataset.aba) { aba = t.dataset.aba; telaEntrar(); return; }
   const acao = t.dataset.acao;
   if (acao === "sair") { await sair(); avisar("Até a próxima!"); return; }
+  if (acao === "enviarCodigo") {
+    t.disabled = true;
+    try {
+      const r = await chamarCodigo("/codigo/enviar");
+      if (r.jaValidado) return;
+      codigoEnviado = true;
+      avisar("Código enviado no seu WhatsApp.");
+      renderWhats();
+    } catch (e) { avisar(e.message, "erro", 5000); }
+    finally { t.disabled = false; }
+    return;
+  }
   if (acao === "valor") { const f = document.querySelector("#f-pix input[name=creditos]"); if (f) f.value = t.dataset.v; return; }
   if (acao === "copiar") {
     try { await navigator.clipboard.writeText(ultimoPix.qrCode); avisar("Código Pix copiado. Cola no app do banco."); }
@@ -227,7 +270,12 @@ app.addEventListener("submit", async (ev) => {
   const bot = f.querySelector("button[type=submit]");
   bot.disabled = true;
   try {
-    if (f.id === "f-entrar") await entrar(d.email.trim(), d.senha);
+    if (f.id === "f-codigo") {
+      const r = await chamarCodigo("/codigo/validar", { codigo: d.codigo });
+      codigoEnviado = false;
+      avisar(r.bonus ? `WhatsApp confirmado! ${r.bonus} créditos entraram.` : "WhatsApp confirmado!");
+    }
+    else if (f.id === "f-entrar") await entrar(d.email.trim(), d.senha);
     else if (f.id === "f-criar") { await cadastrar(d); avisar("Conta criada! Já pode pedir música."); }
     else if (f.id === "f-busca") {
       const q = d.q.trim();

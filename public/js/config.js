@@ -9,3 +9,6 @@ export const firebaseConfig = {
 
 // YouTube Data API v3 (busca por nome). Cota: 10.000 unidades por dia.
 export const YOUTUBE_KEY = "AIzaSyDFQOnBI1MP-UhIIPfeeNmhOnBwUfcM6Ys";
+
+// Endereço público do serviço do código do WhatsApp (whatsapp-codigo/). Vazio = validação só no caixa.
+export const WHATSAPP_CODIGO_URL = "";
