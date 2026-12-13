@@ -167,7 +167,14 @@ function montarTela() {
   if (eu === undefined) return telaCarregando();
   if (!eu) return telaEntrar();
   if (eu.erro) { app.innerHTML = `<p class="estado">Não consegui carregar sua conta: ${esc(eu.erro)}</p>`; return; }
-  if (eu.sem_perfil) { app.innerHTML = `<p class="estado">Seu perfil ainda está sendo criado. Atualiza a página em alguns segundos.</p>`; return; }
+  if (eu.sem_perfil) {
+    app.innerHTML = `<section class="entrada" style="max-width:380px;margin:40px auto;text-align:center">
+      <h1>${eu.admin ? "Essa conta é do balcão" : "Seu perfil ainda não está pronto"}</h1>
+      <p class="ajuda">${eu.admin ? "Ela não é de cliente, então não pede música. Saia e entre com uma conta de cliente (ou crie uma com outro e-mail)." : "Se a tela não mudar em alguns segundos, saia e entre de novo."}</p>
+      <button class="botao" type="button" data-acao="sair">Sair da conta</button>
+    </section>`;
+    return;
+  }
   if (uidTela !== eu.uid) telaPrincipal();
   else { renderSaldo(); renderWhats(); }
 }
