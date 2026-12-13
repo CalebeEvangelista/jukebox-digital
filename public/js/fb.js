@@ -2,7 +2,7 @@
 // Sem Cloud Functions: as regras do Firestore (firestore.rules) fazem a checagem.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, collection, getDoc, onSnapshot, serverTimestamp, writeBatch, query, where, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, doc, collection, getDoc, onSnapshot, serverTimestamp, writeBatch, query, where, setDoc, increment, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { firebaseConfig, YOUTUBE_KEY } from "./config.js";
 import { brCode } from "./pix.js";
 
@@ -173,4 +173,74 @@ export function ouvirMeusPagamentos(uid, cb) {
     lista.sort((a, b) => (b.criadoEm?.toMillis?.() ?? b.expiraEm ?? 0) - (a.criadoEm?.toMillis?.() ?? a.expiraEm ?? 0));
     cb(lista);
   }, () => cb([]));
+}
+
+// ---------- balcão (administrador) ----------
+const porRecente = (a, b) => (b.criadoEm?.toMillis?.() ?? b.expiraEm ?? 0) - (a.criadoEm?.toMillis?.() ?? a.expiraEm ?? 0);
+
+export function ouvirTodosPagamentos(cb) {
+  return onSnapshot(collection(db, "pagamentos"), (snap) => {
+    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(porRecente).slice(0, 200));
+  }, () => cb([]));
+}
+
+export function ouvirUsuarios(cb) {
+  return onSnapshot(collection(db, "usuarios"), (snap) => {
+    cb(snap.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((a, b) => (a.apelido || "").localeCompare(b.apelido || "")));
+  }, () => cb([]));
+}
+
+/** Confirma um Pix (ou venda) que chegou: marca como pago e credita o saldo no mesmo lote. */
+export async function confirmarPagamento(pag, adminUid) {
+  const lote = writeBatch(db);
+  lote.update(doc(db, "pagamentos", pag.id), { status: "pago", pagoEm: serverTimestamp(), confirmadoPor: adminUid });
+  lote.update(doc(db, "usuarios", pag.uid), { creditos: increment(pag.creditos) });
+  lote.set(doc(collection(db, "transacoes")), { uid: pag.uid, delta: pag.creditos, motivo: pag.metodo === "dinheiro" ? "compra_dinheiro" : "compra_pix", pagamentoId: pag.id, adminUid, criadoEm: serverTimestamp() });
+  await lote.commit();
+}
+
+export async function cancelarPagamento(pag, adminUid) {
+  await updateDoc(doc(db, "pagamentos", pag.id), { status: "cancelado", canceladoEm: serverTimestamp(), canceladoPor: adminUid });
+}
+
+/** Valida o WhatsApp do cliente (conferido pelo atendente) e libera o bônus de cadastro. */
+export async function validarWhatsapp(u, adminUid) {
+  const bonus = Number(u.bonusPendente) || 0;
+  const lote = writeBatch(db);
+  lote.update(doc(db, "usuarios", u.uid), { whatsappVerificado: true, bonusPendente: 0, creditos: increment(bonus), whatsappVerificadoEm: serverTimestamp(), validadoPor: adminUid });
+  if (bonus) lote.set(doc(collection(db, "transacoes")), { uid: u.uid, delta: bonus, motivo: "bonus_cadastro", adminUid, criadoEm: serverTimestamp() });
+  await lote.commit();
+}
+
+/** Soma ou tira créditos (venda no balcão ou ajuste manual). */
+export async function ajustarCreditos(uid, delta, motivo, adminUid, obs = "") {
+  const n = Math.trunc(Number(delta));
+  if (!n) throw new Error("Informe um valor diferente de zero.");
+  const lote = writeBatch(db);
+  lote.update(doc(db, "usuarios", uid), { creditos: increment(n) });
+  lote.set(doc(collection(db, "transacoes")), { uid, delta: n, motivo, obs, adminUid, criadoEm: serverTimestamp() });
+  await lote.commit();
+}
+
+/** Tira uma música da fila. Com reembolso, devolve o que foi pago. */
+export async function vetarItem(item, adminUid, reembolso) {
+  const lote = writeBatch(db);
+  lote.update(doc(db, "fila", item.id), { status: "vetada", terminouEm: serverTimestamp(), cortadaPor: adminUid });
+  if (reembolso && item.custo > 0) {
+    lote.update(doc(db, "usuarios", item.uid), { creditos: increment(item.custo) });
+    lote.set(doc(collection(db, "transacoes")), { uid: item.uid, delta: item.custo, motivo: "reembolso", itemId: item.id, adminUid, criadoEm: serverTimestamp() });
+  }
+  await lote.commit();
+}
+
+/** Encerra a música que está tocando (se houver) e começa a próxima (se houver). */
+export async function tocarProxima(atual, proxima) {
+  const lote = writeBatch(db);
+  if (atual) lote.update(doc(db, "fila", atual.id), { status: "tocada", terminouEm: serverTimestamp() });
+  if (proxima) lote.update(doc(db, "fila", proxima.id), { status: "tocando", iniciouEm: serverTimestamp() });
+  await lote.commit();
+}
+
+export async function salvarConfig(dados) {
+  await setDoc(doc(db, "config", "geral"), dados, { merge: true });
 }
