@@ -12,6 +12,8 @@ export const db = getFirestore(app);
 
 // Preço fixo por tipo (igual às regras): grátis 0 (1 a cada 5 min), topo 1, tocar agora 3, derrubar 5.
 export const CUSTO = { gratis: 0, topo: 1, tocarAgora: 3, derrubar: 5 };
+// Prioridade fixa por tipo (igual às regras): quem paga mais toca antes.
+const PRIORIDADE = { gratis: 0, topo: 1, tocarAgora: 5, derrubar: 5 };
 const CINCO_MIN = 5 * 60 * 1000;
 
 // ---------- conta ----------
@@ -119,13 +121,16 @@ export async function lerLink(link) {
 
 // ---------- pedido ----------
 /**
- * Pede uma música. Grátis: 1 a cada 5 minutos, fim da fila.
- * Pago: desconta o preço e cria a música no mesmo lote (as regras conferem o valor).
+ * Pede uma música. Preços e cortes ficam nas regras:
+ *   grátis 0 (1 a cada 5 min, fim da fila) · topo 1 · tocar agora 3 · derrubar 5.
+ * Tocar agora e derrubar cortam a música que está tocando (se ela custou até 3),
+ * no mesmo lote do pagamento. A música cortada não é reembolsada.
  */
-export async function pedirMusica(usuario, video, tipo) {
+export async function pedirMusica(usuario, video, tipo, atual = null) {
   if (!usuario?.uid) throw new Error("Entra na sua conta antes de pedir.");
   const custo = CUSTO[tipo];
   if (custo === undefined) throw new Error("Tipo de pedido inválido.");
+  const cortar = (tipo === "tocarAgora" || tipo === "derrubar") && atual?.status === "tocando" && (atual.custo ?? 0) <= 3;
   const lote = writeBatch(db);
   const uref = doc(db, "usuarios", usuario.uid);
   if (custo === 0) {
@@ -139,40 +144,16 @@ export async function pedirMusica(usuario, video, tipo) {
     if ((usuario.creditos || 0) < custo) throw new Error(`Faltam créditos: precisa de ${custo}.`);
     lote.update(uref, { creditos: usuario.creditos - custo });
   }
-  lote.set(doc(collection(db, "fila")), {
+  const novo = doc(collection(db, "fila"));
+  lote.set(novo, {
     ...video, uid: usuario.uid, apelido: usuario.apelido || "Cliente", tipo: "cliente", custo,
-    prioridade: custo > 0 ? 1 : 0, ordem: Date.now(), status: "na_fila", criadoEm: serverTimestamp(),
+    prioridade: PRIORIDADE[tipo], ordem: Date.now(), status: "na_fila", criadoEm: serverTimestamp(),
   });
+  if (cortar) {
+    lote.update(doc(db, "fila", atual.id), { status: "cortada", terminouEm: serverTimestamp(), cortadaPor: usuario.uid, pedidoCorte: novo.id });
+  }
   await lote.commit();
-}
-
-// ---------- Pix manual ----------
-/** Gera o Pix com o valor escolhido (BR Code) e grava o pagamento como pendente, para o caixa confirmar. */
-export async function criarPix({ usuario, creditos, config }) {
-  if (!usuario?.uid) throw new Error("Entra na sua conta antes.");
-  if (!config.pixHabilitado || !config.pixChave) throw new Error("O Pix está desligado agora. Compre os créditos no caixa.");
-  const max = Number(config.pixMaximo) || 200;
-  const n = Math.floor(Number(creditos));
-  if (!(n >= 1 && n <= max)) throw new Error(`Escolhe entre 1 e ${max} créditos.`);
-  const ref = doc(collection(db, "pagamentos"));
-  const txid = ("ER" + ref.id.slice(0, 20)).replace(/[^A-Za-z0-9]/g, "");
-  const qrCode = brCode({ chave: config.pixChave, nome: config.pixNome, cidade: config.pixCidade, valor: n, txid });
-  const expiraEm = Date.now() + 30 * 60 * 1000;
-  await setDoc(ref, {
-    uid: usuario.uid, apelido: usuario.apelido || "", whatsapp: usuario.whatsapp || "",
-    valor: n, creditos: n, metodo: "pix", gateway: "manual", txid, qrCode,
-    status: "pendente", criadoEm: serverTimestamp(), expiraEm, pagoEm: null, confirmadoPor: null,
-  });
-  return { id: ref.id, qrCode, valor: n, creditos: n, expiraEm };
-}
-
-/** Os pagamentos do próprio cliente, do mais novo para o mais antigo. */
-export function ouvirMeusPagamentos(uid, cb) {
-  return onSnapshot(query(collection(db, "pagamentos"), where("uid", "==", uid)), (snap) => {
-    const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    lista.sort((a, b) => (b.criadoEm?.toMillis?.() ?? b.expiraEm ?? 0) - (a.criadoEm?.toMillis?.() ?? a.expiraEm ?? 0));
-    cb(lista);
-  }, () => cb([]));
+  return { cortou: !!cortar };
 }
 
 // ---------- balcão (administrador) ----------

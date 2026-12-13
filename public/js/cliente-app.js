@@ -107,10 +107,14 @@ function renderResultados() {
       <div class="info"><strong>${esc(v.titulo)}</strong><small>${esc(v.canal)}</small></div>
       <div class="acoes">
         <button type="button" class="botao pequeno" data-acao="pedir" data-tipo="gratis" data-i="${i}">Grátis</button>
-        <button type="button" class="botao pequeno secundario" data-acao="pedir" data-tipo="topo" data-i="${i}">Topo · 1 crédito</button>
+        <button type="button" class="botao pequeno secundario" data-acao="pedir" data-tipo="topo" data-i="${i}">Topo · 1</button>
+        <button type="button" class="botao pequeno secundario" data-acao="pedir" data-tipo="tocarAgora" data-i="${i}">Tocar agora · 3</button>
+        <button type="button" class="botao pequeno secundario" data-acao="pedir" data-tipo="derrubar" data-i="${i}">Derrubar · 5</button>
       </div>
     </article>`).join("");
 }
+
+const rotuloCusto = (custo) => (custo === 5 ? "derrubar" : custo === 3 ? "tocar agora" : custo > 0 ? "topo" : "grátis");
 
 function renderFila() {
   const el = document.getElementById("fila");
@@ -118,7 +122,7 @@ function renderFila() {
   if (!fila.length) { el.innerHTML = `<p class="ajuda">A fila está livre. Escolhe a próxima!</p>`; return; }
   el.innerHTML = `<ol class="fila">${fila.map((i) => `
     <li class="${i.status === "tocando" ? "tocando" : ""} ${i.uid === eu?.uid ? "minha" : ""}">
-      <span class="tag">${i.status === "tocando" ? "tocando" : i.custo > 0 ? "topo" : "grátis"}</span>
+      <span class="tag">${i.status === "tocando" ? "tocando" : rotuloCusto(i.custo)}</span>
       <span class="titulo">${esc(i.titulo)}</span>
       <small>${esc(i.apelido || "")}</small>
     </li>`).join("")}</ol>`;
@@ -196,10 +200,13 @@ app.addEventListener("click", async (ev) => {
   if (acao === "pedir") {
     const v = resultados[Number(t.dataset.i)];
     if (!v) return;
+    const tipo = t.dataset.tipo;
+    const tocando = fila.find((i) => i.status === "tocando") || null;
+    if (tipo === "derrubar" && tocando && tocando.custo > 3 && !confirm("A música que está tocando custou 5 créditos e não pode ser derrubada. Sua música entra logo depois dela. Continuar?")) return;
     t.disabled = true;
     try {
-      await pedirMusica(eu, v, t.dataset.tipo);
-      avisar(t.dataset.tipo === "gratis" ? "Pedido no fim da fila!" : "Pedido no topo da fila!");
+      const { cortou } = await pedirMusica(eu, v, tipo, tocando);
+      avisar(cortou ? "Sua música entrou agora!" : tipo === "gratis" ? "Pedido no fim da fila!" : "Pedido na frente da fila!");
       resultados = []; renderResultados();
     } catch (e) { avisar(msg(e), "erro"); }
     finally { t.disabled = false; }

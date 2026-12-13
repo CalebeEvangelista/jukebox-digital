@@ -91,6 +91,12 @@ service cloud.firestore {
         && request.resource.data.status == 'na_fila'
         && request.resource.data.custo in [0, 1, 3, 5]
         && request.resource.data.tipo == 'cliente'
+        // Prioridade fixa por preço: grátis 0, topo 1, tocar agora e derrubar 5.
+        && (
+          (request.resource.data.custo == 0 && request.resource.data.prioridade == 0)
+          || (request.resource.data.custo == 1 && request.resource.data.prioridade == 1)
+          || (request.resource.data.custo in [3, 5] && request.resource.data.prioridade == 5)
+        )
         && (
           (request.resource.data.custo == 0
             && getAfter(usuarioDoc(request.auth.uid)).data.ultimoGratisEm == request.time
@@ -102,7 +108,20 @@ service cloud.firestore {
                == get(usuarioDoc(request.auth.uid)).data.creditos - request.resource.data.custo)
         );
 
-      // Só o admin (player do PDV e balcão) move, pula, corta, veta e reembolsa.
+      // Corte: quem paga Tocar agora (3) ou Derrubar (5) tira a música que está tocando
+      // (só se ela custou até 3), no MESMO lote em que cria o próprio pedido (ver acima).
+      // Um pedido de 5 nunca corta outro de 5, porque o corte só vale para custo até 3.
+      allow update: if logado()
+        && resource.data.status == 'tocando'
+        && request.resource.data.status == 'cortada'
+        && resource.data.custo <= 3
+        && request.resource.data.cortadaPor == request.auth.uid
+        && request.resource.data.pedidoCorte is string
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'terminouEm', 'cortadaPor', 'pedidoCorte'])
+        && getAfter(/databases/$(database)/documents/fila/$(request.resource.data.pedidoCorte)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/fila/$(request.resource.data.pedidoCorte)).data.custo in [3, 5];
+
+      // Só o admin (player do PDV e balcão) move, pula, veta e reembolsa.
       allow update, delete: if admin();
     }
 

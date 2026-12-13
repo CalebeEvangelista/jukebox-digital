@@ -74,6 +74,8 @@ function desenharAba() {
 const emTocando = () => fila.find((i) => i.status === "tocando") || null;
 const proximaNaFila = () => fila.find((i) => i.status === "na_fila") || null;
 
+const rotuloCusto = (custo) => (custo === 5 ? "derrubar" : custo === 3 ? "tocar agora" : custo > 0 ? "topo" : "grátis");
+
 function desenharFila() {
   const atual = emTocando();
   const prox = proximaNaFila();
@@ -94,7 +96,7 @@ function desenharFila() {
       ${fila.length ? fila.map((i, n) => `
         <div class="linha">
           <span class="badge">${i.status === "tocando" ? "tocando" : n + 1}</span>
-          <div class="meio"><strong>${esc(i.titulo)}</strong><small>${esc(i.apelido || "")} · ${i.custo > 0 ? `topo (${i.custo})` : "grátis"}</small></div>
+          <div class="meio"><strong>${esc(i.titulo)}</strong><small>${esc(i.apelido || "")} · ${rotuloCusto(i.custo)}${i.custo ? ` (${i.custo} cr)` : ""}</small></div>
           ${i.custo > 0 ? `<button class="perigo" data-acao="vetar" data-id="${i.id}" data-reembolso="1">Vetar e devolver</button>` : ""}
           <button class="perigo" data-acao="vetar" data-id="${i.id}" data-reembolso="0">Vetar</button>
         </div>`).join("") : `<p class="ajuda">Ninguém pediu ainda.</p>`}
@@ -233,7 +235,12 @@ function desenharAjustes() {
 async function iniciar() {
   pararTudo.forEach((f) => f?.()); pararTudo = [];
   pararTudo.push(ouvirConfig((c) => { config = c; if (aba === "ajustes") desenharAba(); }));
-  pararTudo.push(ouvirFila((f) => { fila = f; if (aba === "fila") { desenharFila(); } else atualizarPlayer(); }));
+  pararTudo.push(ouvirFila((f) => {
+    fila = f;
+    if (aba === "fila") desenharFila(); else atualizarPlayer();
+    // Com o som ligado, o PC emenda a próxima sozinho (ex.: depois de um corte).
+    if (somLigado && !emTocando() && proximaNaFila()) tocarProxima(null, proximaNaFila()).catch(() => {});
+  }));
   pararTudo.push(ouvirTodosPagamentos((p) => { pagamentos = p; if (aba === "pagamentos") desenharPagamentos(); else atualizarBadge(p.filter((x) => x.status === "pendente" || x.status === "expirado").length); }));
   pararTudo.push(ouvirUsuarios((u) => { usuarios = u; if (aba === "clientes") desenharClientes(); }));
 }
