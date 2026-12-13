@@ -1,5 +1,5 @@
-// Balcão (administrador): entra com a conta de admin, toca a fila no PC, confirma Pix e dinheiro,
-// valida WhatsApp, vende créditos e ajusta configurações.
+// Balcão (administrador), no visual aprovado: entra com a conta da equipe, toca a fila no PC,
+// confirma Pix e dinheiro, valida WhatsApp, vende créditos e ajusta configurações.
 import { entrar, sair, ouvirEu, ouvirConfig, ouvirFila, ouvirTodosPagamentos, ouvirUsuarios, confirmarPagamento, cancelarPagamento, validarWhatsapp, ajustarCreditos, vetarItem, tocarProxima, salvarConfig } from "./fb.js";
 import { esc, reais, thumb, avisar } from "./base.js";
 
@@ -11,59 +11,71 @@ let eu = undefined, config = {}, fila = [], pagamentos = [], usuarios = [];
 let aba = "fila", buscaCliente = "", clienteAberto = null;
 let ytPronto = false, yt = null, idCarregado = null, somLigado = false;
 let pararTudo = [];
-const PERTO = () => document.getElementById("conteudo");
+const CONTEUDO = () => document.getElementById("conteudo");
 
-// ---------- tela de entrada ----------
+// ---------- entrada ----------
 function telaEntrar() {
   app.innerHTML = `
-  <section class="entrada" style="max-width:380px;margin:40px auto">
-    <img class="logo" src="../assets/logo-amarelo.svg" alt="EsquentaRadio" height="40">
-    <h1>Balcão</h1>
-    <p class="ajuda" style="text-align:center">Entre com a conta da equipe.</p>
-    <form id="f-entrar" class="form">
-      <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-      <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-      <button class="botao" type="submit">Entrar</button>
+  <section class="login-wrap">
+    <form id="f-entrar" class="cartao login-card">
+      <div class="brand"><img src="../assets/icone-amarelo.svg" alt=""><span>Esquenta<span>Radio</span></span></div>
+      <p class="eyebrow">ADM · BALCÃO</p>
+      <h1 class="titulo">O som da casa<br><span class="amarelo">começa aqui.</span></h1>
+      <p class="mudo">Entre com a conta da equipe para abrir o painel.</p>
+      <label>E-mail<input class="campo" name="email" type="email" autocomplete="username" required></label>
+      <label>Senha<input class="campo" name="senha" type="password" autocomplete="current-password" required minlength="6"></label>
+      <button class="btn btn-primario" type="submit">Entrar no balcão</button>
     </form>
   </section>`;
 }
 
 function telaNaoAdmin() {
-  app.innerHTML = `<section class="entrada" style="max-width:420px;margin:40px auto;text-align:center">
-    <h1>Essa conta não é do balcão</h1>
-    <p class="ajuda">Peça ao dono para cadastrar seu e-mail na equipe.</p>
-    <button class="botao secundario" data-acao="sair">Sair</button></section>`;
+  app.innerHTML = `<section class="login-wrap"><div class="cartao login-card">
+    <p class="eyebrow">ACESSO</p>
+    <h1 class="titulo">Essa conta não é do balcão</h1>
+    <p class="mudo">Peça ao dono para cadastrar seu e-mail na equipe.</p>
+    <button class="btn btn-fantasma" type="button" data-acao="sair">Sair</button></div></section>`;
 }
+
+// ---------- casca do painel ----------
+const ABAS = [["fila", "≋", "Fila e player"], ["clientes", "♙", "Clientes"], ["pagamentos", "◇", "Pagamentos"], ["ajustes", "☷", "Ajustes"]];
 
 function esqueleto() {
   app.innerHTML = `
-  <header class="adm-top">
-    <div style="display:flex;align-items:center;gap:12px"><img src="../assets/logo-amarelo.svg" alt="EsquentaRadio" height="30"><strong>Balcão</strong><span class="badge" id="pend-badge" hidden></span></div>
-    <div class="inline"><span class="pequeno-txt" id="quem"></span><button class="link" data-acao="sair">Sair</button></div>
+  <header class="top">
+    <div class="brand"><img src="../assets/icone-amarelo.svg" alt=""><span>Esquenta<span>Radio</span></span></div>
+    <span class="tag-adm">ADM · Balcão</span>
+    <div class="stat" id="player-status">◌ Aguardando som</div>
+    <div class="spacer"></div>
+    <div class="op"><div class="avatar" id="operador-iniciais">ADM</div><div><b id="quem">Operador</b><small>Equipe do balcão</small></div></div>
   </header>
-  <nav class="abas-adm" role="tablist">
-    <button data-aba="fila" aria-selected="${aba==="fila"}">Fila e player</button>
-    <button data-aba="pagamentos" aria-selected="${aba==="pagamentos"}">Pagamentos</button>
-    <button data-aba="clientes" aria-selected="${aba==="clientes"}">Clientes</button>
-    <button data-aba="ajustes" aria-selected="${aba==="ajustes"}">Ajustes</button>
+  <nav class="side" aria-label="Seções do painel">
+    ${ABAS.map(([k, ic, n]) => `<button class="nav" type="button" data-aba="${k}" aria-current="${aba === k ? "page" : "false"}"><span aria-hidden="true">${ic}</span>${n}${k === "pagamentos" ? ` <i id="pend-badge" class="bdg" hidden></i>` : ""}</button>`).join("")}
+    <div class="spacer"></div>
+    <button class="nav" type="button" data-acao="sair"><span aria-hidden="true">⇥</span>Sair</button>
   </nav>
-  <section id="bloco-player" class="card" style="margin-top:14px">
-    <div class="grade" style="grid-template-columns:1.2fr 1fr">
-      <div><div class="player"><div id="yt"></div></div></div>
-      <div id="resumo-player"></div>
-    </div>
-  </section>
-  <div id="conteudo" style="margin-top:14px"></div>`;
+  <main>
+    <section id="bloco-player" class="tab" aria-label="Player da casa">
+      <div class="cartao playcol">
+        <div class="player">
+          <div id="yt"></div>
+          <div id="som-overlay" class="som-overlay" hidden><span>O balcão está pronto.</span><button class="btn btn-primario" type="button" data-acao="som">◖)) Abrir o som</button><small>Um clique para liberar o áudio neste computador</small></div>
+        </div>
+        <div class="np-top"><div class="np-info"><h1 id="tocando-titulo">Nenhuma música tocando</h1><p id="tocando-sub" class="mudo">A fila está livre.</p></div></div>
+        <div class="controls" id="controles"></div>
+      </div>
+    </section>
+    <div id="conteudo" class="tab"></div>
+  </main>`;
   document.getElementById("quem").textContent = eu.apelido || eu.email || "";
   desenharAba();
 }
 
 function desenharAba() {
-  document.querySelectorAll(".abas-adm button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === aba)));
+  document.querySelectorAll(".side [data-aba]").forEach((b) => b.setAttribute("aria-current", b.dataset.aba === aba ? "page" : "false"));
   const bloco = document.getElementById("bloco-player");
   if (bloco) bloco.hidden = aba !== "fila";
-  const c = PERTO();
-  if (!c) return;
+  if (!CONTEUDO()) return;
   if (aba === "fila") return desenharFila();
   if (aba === "pagamentos") return desenharPagamentos();
   if (aba === "clientes") return desenharClientes();
@@ -73,35 +85,40 @@ function desenharAba() {
 // ---------- fila e player ----------
 const emTocando = () => fila.find((i) => i.status === "tocando") || null;
 const proximaNaFila = () => fila.find((i) => i.status === "na_fila") || null;
-
 const rotuloCusto = (custo) => (custo === 5 ? "derrubar" : custo === 3 ? "tocar agora" : custo > 0 ? "topo" : "grátis");
+const seloCusto = (custo) => custo === 5 ? `<span class="selo selo-derrubar">Derrubar</span>` : custo === 3 ? `<span class="selo selo-agora">Tocar agora</span>` : custo > 0 ? `<span class="selo selo-topo">Topo</span>` : `<span class="selo selo-gratis">Grátis</span>`;
+
+function atualizarResumo() {
+  const atual = emTocando(), prox = proximaNaFila();
+  const t = document.getElementById("tocando-titulo"), s = document.getElementById("tocando-sub");
+  if (t) t.textContent = atual ? atual.titulo : "Nenhuma música tocando";
+  if (s) s.textContent = atual ? `pedido por ${atual.apelido || "—"} · ${rotuloCusto(atual.custo)}` : "A fila está livre.";
+  const st = document.getElementById("player-status");
+  if (st) st.textContent = atual ? "▶ Tocando" : somLigado ? "◌ Aguardando fila" : "◌ Aguardando som";
+  const ov = document.getElementById("som-overlay"); if (ov) ov.hidden = somLigado;
+  const c = document.getElementById("controles");
+  if (c) c.innerHTML = [
+    !atual && prox && somLigado ? `<button class="btn btn-primario" type="button" data-acao="proxima">Tocar próxima</button>` : "",
+    atual ? `<button class="btn btn-fantasma" type="button" data-acao="pular">Pular ▷|</button>` : "",
+  ].join("");
+}
 
 function desenharFila() {
-  const atual = emTocando();
-  const prox = proximaNaFila();
-  const resumo = document.getElementById("resumo-player");
-  if (resumo) resumo.innerHTML = `
-      <h2>Tocando agora</h2>
-      <p class="agora">${atual ? esc(atual.titulo) : "Nada tocando"}</p>
-      <p class="pequeno-txt">${atual ? `pedido por ${esc(atual.apelido || "—")}` : "A fila está livre."}</p>
-      <div class="inline" style="margin-top:10px">
-        ${!somLigado ? `<button class="botao" data-acao="som">Ligar o som deste PC</button>` : ""}
-        ${!atual && prox ? `<button class="botao secundario" data-acao="proxima">Tocar próxima</button>` : ""}
-        ${atual ? `<button class="botao secundario" data-acao="pular">Pular</button>` : ""}
-      </div>`;
-  PERTO().innerHTML = `
-  <div class="grade">
-    <section class="card">
-      <h2>Fila · ${fila.length}</h2>
-      ${fila.length ? fila.map((i, n) => `
-        <div class="linha">
-          <span class="badge">${i.status === "tocando" ? "tocando" : n + 1}</span>
-          <div class="meio"><strong>${esc(i.titulo)}</strong><small>${esc(i.apelido || "")} · ${rotuloCusto(i.custo)}${i.custo ? ` (${i.custo} cr)` : ""}</small></div>
-          ${i.custo > 0 ? `<button class="perigo" data-acao="vetar" data-id="${i.id}" data-reembolso="1">Vetar e devolver</button>` : ""}
-          <button class="perigo" data-acao="vetar" data-id="${i.id}" data-reembolso="0">Vetar</button>
-        </div>`).join("") : `<p class="ajuda">Ninguém pediu ainda.</p>`}
-    </section>
-  </div>`;
+  atualizarResumo();
+  const c = CONTEUDO();
+  c.innerHTML = `
+  <section class="cartao queue">
+    <div class="q-head"><h2>Fila</h2><span class="count tnum">${fila.length}</span></div>
+    <p class="order">Ordem automática: <b>Derrubar</b> › <b>Tocar agora</b> › <b>Topo</b> › <b>Grátis</b> · dentro de cada tipo, quem pagou primeiro</p>
+    ${fila.length ? fila.map((i, n) => `
+      <div class="linha">
+        <span class="posicao">${i.status === "tocando" ? "▶" : n + 1}</span>
+        <div class="meio"><strong>${esc(i.titulo)}</strong><small>${esc(i.apelido || "")} · ${seloCusto(i.custo)}</small></div>
+        ${i.custo > 0 ? `<button class="btn btn-perigo" type="button" data-acao="vetar" data-id="${i.id}" data-reembolso="1">Vetar e devolver</button>` : ""}
+        <button class="btn btn-perigo" type="button" data-acao="vetar" data-id="${i.id}" data-reembolso="0">Vetar</button>
+      </div>`).join("") : `<p class="mudo">Ninguém pediu ainda. Quando um cliente pedir, aparece aqui.</p>`}
+    <p class="q-foot">Vetar um pedido pago devolve os créditos na hora.</p>
+  </section>`;
   atualizarPlayer();
 }
 
@@ -126,6 +143,7 @@ function iniciarYT() {
 }
 
 function atualizarPlayer() {
+  atualizarResumo();
   const atual = emTocando();
   if (!atual) { if (ytPronto && idCarregado) { yt.stopVideo(); idCarregado = null; } return; }
   if (!somLigado || !ytPronto) return;
@@ -149,30 +167,27 @@ async function erroDeVideo() {
 function desenharPagamentos() {
   const pend = pagamentos.filter((p) => p.status === "pendente" || p.status === "expirado");
   atualizarBadge(pend.length);
-  PERTO().innerHTML = `
-  <div class="grade">
-    <section class="card">
-      <h2>Aguardando o caixa · ${pend.length}</h2>
-      ${pend.length ? pend.map((p) => `
-        <div class="linha">
-          <div class="meio"><strong>${esc(p.apelido || "—")}</strong><small>${p.creditos} créditos · ${reais(p.valor)} · ${p.metodo === "pix" ? "Pix" : esc(p.metodo)} ${p.status === "expirado" ? "· vencido" : ""}</small><small>WhatsApp ${esc(p.whatsapp || "—")}</small></div>
-          <button class="botao pequeno" data-acao="confirmar" data-id="${p.id}">Confirmar recebido</button>
-          <button class="perigo" data-acao="cancelar" data-id="${p.id}">Cancelar</button>
-        </div>`).join("") : `<p class="ajuda">Nenhum pagamento esperando. Quando o cliente gerar um Pix, ele aparece aqui.</p>`}
-    </section>
-    <section class="card">
-      <h2>Histórico</h2>
-      <table class="tabela"><tbody>${pagamentos.slice(0, 60).map((p) => `
-        <tr><td>${esc(p.apelido || "—")}</td><td>${p.creditos} cr</td><td>${reais(p.valor)}</td><td><span class="badge">${esc(p.status)}</span></td></tr>`).join("")}</tbody></table>
-    </section>
-  </div>`;
+  CONTEUDO().innerHTML = `
+  <section class="cartao pend-box">
+    <div class="pend-head"><h3>Pix para confirmar</h3><span class="count tnum">${pend.length}</span></div>
+    <p class="mudo">Confira o valor no app do banco antes de confirmar. Só então os créditos entram.</p>
+    ${pend.length ? pend.map((p) => `
+      <div class="pend-row">
+        <div class="pend-quem"><strong>${esc(p.apelido || "—")}</strong><small>WhatsApp ${esc(p.whatsapp || "—")}</small></div>
+        <div class="pend-valor"><b>${reais(p.valor)}</b><small>${p.creditos} créditos · ${p.metodo === "pix" ? "Pix" : esc(p.metodo)}${p.status === "expirado" ? " · vencido" : ""}</small></div>
+        <div class="pend-acoes"><button class="btn btn-primario" type="button" data-acao="confirmar" data-id="${p.id}">Confirmar recebido</button><button class="btn btn-perigo" type="button" data-acao="cancelar" data-id="${p.id}">Cancelar</button></div>
+      </div>`).join("") : `<p class="mudo">Nenhum pagamento esperando. Quando o cliente gerar um Pix, ele aparece aqui.</p>`}
+  </section>
+  <h3 class="hist-titulo">Histórico</h3>
+  <div class="cartao table-wrap"><table><thead><tr><th>Cliente</th><th>Créditos</th><th>Valor</th><th>Status</th></tr></thead><tbody>${pagamentos.slice(0, 60).map((p) => `
+    <tr><td>${esc(p.apelido || "—")}</td><td>${p.creditos} cr</td><td>${reais(p.valor)}</td><td><span class="badge">${esc(p.status)}</span></td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function atualizarBadge(n) {
   const b = document.getElementById("pend-badge");
   if (!b) return;
   b.hidden = !n;
-  b.textContent = `${n} esperando`;
+  b.textContent = String(n);
   document.title = n ? `(${n}) EsquentaRadio · Balcão` : "EsquentaRadio · Balcão";
 }
 
@@ -180,54 +195,53 @@ function atualizarBadge(n) {
 function desenharClientes() {
   const q = buscaCliente.trim().toLowerCase();
   const lista = usuarios.filter((u) => !q || `${u.apelido} ${u.email} ${u.whatsapp}`.toLowerCase().includes(q)).slice(0, 80);
-  PERTO().innerHTML = `
-  <section class="card">
-    <div class="inline" style="margin-bottom:10px">
-      <input id="busca-cliente" placeholder="Buscar por apelido, e-mail ou WhatsApp" value="${esc(buscaCliente)}" style="flex:1;min-width:220px">
-      <span class="pequeno-txt">${usuarios.length} clientes</span>
-    </div>
+  CONTEUDO().innerHTML = `
+  <section class="section-head"><div><p class="eyebrow">QUEM PEDE O SOM</p><h2>Clientes</h2></div>
+    <input id="busca-cliente" class="campo busca" type="search" placeholder="Apelido, e-mail ou WhatsApp" aria-label="Buscar cliente" value="${esc(buscaCliente)}"></section>
+  <p class="mudo">${usuarios.length} clientes cadastrados.</p>
+  <section class="cartao list">
     ${lista.map((u) => `
-      <div class="linha" style="cursor:pointer" data-acao="abrir" data-uid="${u.uid}">
+      <div class="list-row" data-acao="abrir" data-uid="${u.uid}">
         <div class="meio"><strong>${esc(u.apelido || "—")}</strong><small>${esc(u.email || "")} · ${esc(u.whatsapp || "sem WhatsApp")}</small></div>
         <span class="badge ${u.whatsappVerificado ? "ok" : "nao"}">${u.whatsappVerificado ? "WhatsApp ok" : "WhatsApp pendente"}</span>
         <strong>${u.creditos ?? 0} cr</strong>
       </div>
-      ${clienteAberto === u.uid ? painelCliente(u) : ""}`).join("") || `<p class="ajuda">Ninguém encontrado.</p>`}
+      ${clienteAberto === u.uid ? painelCliente(u) : ""}`).join("") || `<p class="mudo">Ninguém encontrado.</p>`}
   </section>`;
 }
 
 function painelCliente(u) {
   return `<div class="painel-cliente">
-    ${!u.whatsappVerificado ? `<div class="inline"><span>Confere o WhatsApp com o cliente antes de validar.</span><button class="botao pequeno" data-acao="validar" data-uid="${u.uid}">Validar WhatsApp (+${u.bonusPendente ?? 0} cr)</button></div>` : ""}
-    <div class="inline">
+    ${!u.whatsappVerificado ? `<div class="pend-row"><span>Confere o WhatsApp com o cliente antes de validar.</span><button class="btn btn-primario" type="button" data-acao="validar" data-uid="${u.uid}">Validar WhatsApp (+${u.bonusPendente ?? 0} cr)</button></div>` : ""}
+    <div class="venda-form">
       <strong>Vender créditos</strong>
-      <input type="number" min="1" id="venda-qtd" placeholder="créditos" inputmode="numeric">
-      <select id="venda-metodo"><option value="dinheiro">dinheiro</option><option value="pix">pix</option><option value="cartao">cartão</option></select>
-      <button class="botao pequeno" data-acao="vender" data-uid="${u.uid}">Registrar venda</button>
+      <input class="campo" type="number" min="1" id="venda-qtd" placeholder="créditos" inputmode="numeric">
+      <select class="campo" id="venda-metodo"><option value="dinheiro">dinheiro</option><option value="pix">pix</option><option value="cartao">cartão</option></select>
+      <button class="btn btn-primario" type="button" data-acao="vender" data-uid="${u.uid}">Registrar venda</button>
     </div>
-    <div class="inline">
+    <div class="venda-form">
       <strong>Ajuste manual</strong>
-      <input type="number" id="ajuste-qtd" placeholder="ex: 5 ou -2" inputmode="numeric">
-      <input id="ajuste-obs" placeholder="motivo" maxlength="80">
-      <button class="botao pequeno secundario" data-acao="ajustar" data-uid="${u.uid}">Aplicar</button>
+      <input class="campo" type="number" id="ajuste-qtd" placeholder="ex: 5 ou -2" inputmode="numeric">
+      <input class="campo" id="ajuste-obs" placeholder="motivo" maxlength="80">
+      <button class="btn btn-fantasma" type="button" data-acao="ajustar" data-uid="${u.uid}">Aplicar</button>
     </div>
   </div>`;
 }
 
 // ---------- ajustes ----------
 function desenharAjustes() {
-  PERTO().innerHTML = `
-  <section class="card" style="max-width:560px">
+  CONTEUDO().innerHTML = `
+  <section class="cartao" style="max-width:560px">
     <h2>Pix e preços</h2>
-    <form id="f-config" class="form">
-      <label class="check"><input type="checkbox" name="pixHabilitado" ${config.pixHabilitado ? "checked" : ""}> Pix manual ligado</label>
-      <label>Chave Pix (CPF, e-mail ou celular)<input name="pixChave" value="${esc(config.pixChave || "")}" maxlength="77"></label>
-      <label>Nome do recebedor (até 25)<input name="pixNome" maxlength="25" value="${esc(config.pixNome || "")}"></label>
-      <label>Cidade (até 15)<input name="pixCidade" maxlength="15" value="${esc(config.pixCidade || "")}"></label>
-      <label>Máximo de créditos por Pix<input name="pixMaximo" type="number" min="1" max="1000" value="${Number(config.pixMaximo) || 200}"></label>
-      <button class="botao" type="submit">Salvar</button>
+    <form id="f-config" class="form-perfil">
+      <label class="consentimento"><input type="checkbox" name="pixHabilitado" ${config.pixHabilitado ? "checked" : ""}> Pix manual ligado</label>
+      <label>Chave Pix (CPF, e-mail ou celular)<input class="campo" name="pixChave" value="${esc(config.pixChave || "")}" maxlength="77"></label>
+      <label>Nome do recebedor (até 25)<input class="campo" name="pixNome" maxlength="25" value="${esc(config.pixNome || "")}"></label>
+      <label>Cidade (até 15)<input class="campo" name="pixCidade" maxlength="15" value="${esc(config.pixCidade || "")}"></label>
+      <label>Máximo de créditos por Pix<input class="campo" name="pixMaximo" type="number" min="1" max="1000" value="${Number(config.pixMaximo) || 200}"></label>
+      <button class="btn btn-primario" type="submit">Salvar</button>
     </form>
-    <p class="ajuda">Preços fixos: grátis (1 a cada 5 min), topo 1 crédito, tocar agora 3, derrubar 5. Os preços ficam nas regras do Firestore.</p>
+    <p class="mudo">Preços fixos: grátis (1 a cada 5 min), topo 1 crédito, tocar agora 3, derrubar 5.</p>
   </section>`;
 }
 
@@ -250,7 +264,7 @@ ouvirEu((u) => {
   if (!u) { pararTudo.forEach((f) => f?.()); pararTudo = []; telaEntrar(); return; }
   if (u.erro) { app.innerHTML = `<p class="estado">Não consegui carregar: ${esc(u.erro)}</p>`; return; }
   if (!u.admin) return telaNaoAdmin();
-  if (!document.getElementById("conteudo")) { esqueleto(); iniciar(); carregarYT(); }
+  if (!CONTEUDO()) { esqueleto(); iniciar(); carregarYT(); }
   desenharAba();
 });
 
@@ -280,7 +294,7 @@ app.addEventListener("click", async (ev) => {
   const acao = t.dataset.acao;
   try {
     if (acao === "sair") { await sair(); return; }
-    if (acao === "som") { somLigado = true; desenharFila(); atualizarPlayer(); return; }
+    if (acao === "som") { somLigado = true; atualizarPlayer(); desenharFila(); return; }
     if (acao === "proxima") { await tocarProxima(null, proximaNaFila()); return; }
     if (acao === "pular") { await tocarProxima(emTocando(), proximaNaFila()); return; }
     if (acao === "vetar") {
