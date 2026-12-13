@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#121110">
   <meta name="robots" content="noindex">
   <title>EsquentaRadio · Telão</title>
@@ -12,6 +13,42 @@
   <script type="module" src="../js/tv-app.js"></script>
 </head>
 <body>
-  <div id="tv" class="tv"><p class="estado">Carregando…</p></div>
+  <div class="stage" id="stage">
+    <main class="screen" aria-label="Telão do Esquenta do Povo">
+      <section class="advert" id="advert" aria-label="Anúncios sem som">
+        <div class="slides" id="slides"></div>
+        <div class="ad-head">
+          <span class="ad-label">Anúncio</span>
+          <span class="mute">Sem som</span>
+        </div>
+        <div class="ad-foot"><div class="dots" id="dots" aria-hidden="true"></div><span class="ad-count" id="ad-count">01/03</span></div>
+        <div class="ad-timer" id="ad-timer"><span id="ad-progress"></span></div>
+      </section>
+      <section class="music-panel" aria-label="Música e fila">
+        <article class="now">
+          <div class="now-head">
+            <h2>Tocando agora</h2>
+            <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div id="now-content"><p class="empty-now">A FILA TÁ VAZIA · PEDE A TUA!</p></div>
+        </article>
+        <div class="queue-head"><h2>A seguir</h2><span id="queue-count">0 na fila</span></div>
+        <ol class="queue" id="queue"><li class="empty-queue">Teu pedido pode ser o próximo.</li></ol>
+      </section>
+    </main>
+    <footer class="join">
+      <div class="qr-block"><h2>COMO PEDIR</h2><div id="qr"></div></div>
+      <div class="join-copy">
+        <div class="join-heading"><h2>APONTA A CÂMERA E PEDE TUA MÚSICA</h2><div class="wordmark"><img src="../assets/icone-amarelo.svg" alt=""><span><b>Esquenta</b> Radio</span></div></div>
+        <div class="prices" aria-label="Quanto mais créditos, mais poder no pedido">
+          <article class="request-card free"><p class="request-price">GRÁTIS</p><p class="request-action">Entrar na fila</p><p class="request-effect">Vai pro fim da fila · 1 a cada 5 min</p></article>
+          <article class="request-card top"><p class="request-price">1 CRÉDITO</p><p class="request-action">Topo</p><p class="request-effect">Passa na frente das grátis</p></article>
+          <article class="request-card instant"><p class="request-price">3 CRÉDITOS</p><p class="request-action">Tocar agora</p><p class="request-effect">Corta a música atual e toca na hora</p></article>
+          <article class="request-card battle"><p class="request-price">5 CRÉDITOS</p><p class="request-action">Derrubar</p><p class="request-effect">Corta até quem pagou 3</p></article>
+        </div>
+        <div class="join-support"><p>1 crédito = R$ 1 · ganha 10 créditos no cadastro</p><p class="power">MAIS PODER <span aria-hidden="true">→</span></p><p>Aqui, você faz o som.</p></div>
+      </div>
+    </footer>
+  </div>
 </body>
 </html>
